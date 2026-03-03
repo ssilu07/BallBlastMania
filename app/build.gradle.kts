@@ -10,6 +10,15 @@ android {
         version = release(36)
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("../keystore.jks")
+            storePassword = "8750257510"
+            keyAlias = "key0"
+            keyPassword = "8750257510"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.royals.ballblastmania"
         minSdk = 24
@@ -30,6 +39,7 @@ android {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
