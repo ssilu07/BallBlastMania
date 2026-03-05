@@ -526,8 +526,8 @@ class GameEngine(
 
         // Advance path offset based on speed and dt
         // Speed controls how many path-steps per second the snake moves
-        val stepsPerSecond = 1.2f + levelConfig.levelNumber * 0.08f // slow crawl, slightly faster at higher levels
-        snakePathAccum += stepsPerSecond * dt * 1.5f
+        val stepsPerSecond = 1.0f + levelConfig.levelNumber * 0.04f // gentle ramp, not overwhelming
+        snakePathAccum += stepsPerSecond * dt
         val steps = snakePathAccum.toInt()
         if (steps > 0) {
             snakePathOffset += steps
