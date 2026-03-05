@@ -543,9 +543,9 @@ object Levels {
     private fun createSplitFrenzyConfig(n: Int) = LevelConfig(
         levelNumber = n,
         ballCount = 1,
-        baseHp = when { n <= 25 -> 80 + n * 4; else -> 100 + n * 6 },
+        baseHp = when { n <= 25 -> 40 + n * 2; else -> 50 + n * 3 },
         ballSpeed = 25f,
-        ballRadiusMin = 140f, ballRadiusMax = 140f,
+        ballRadiusMin = 120f, ballRadiusMax = 120f,
         formationType = FormationType.RANDOM,
         levelType = LevelType.SPLIT_FRENZY
     )

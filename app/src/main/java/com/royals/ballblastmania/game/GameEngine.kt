@@ -103,8 +103,8 @@ class GameEngine(
     val levelSpeedMultiplier: Float = levelConfig.speedMultiplier
 
     // Min split radius: big at early levels, shrinks as levels increase
-    // SPLIT_FRENZY gets ultra-low radius for maximum chain reactions
-    private val minSplitRadius: Float = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 18f
+    // SPLIT_FRENZY uses base radius — 3-way split already creates enough balls
+    private val minSplitRadius: Float = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 35f
         else (BASE_MIN_SPLIT_RADIUS - (levelConfig.levelNumber - 1) * 1.2f)
             .coerceIn(FINAL_MIN_SPLIT_RADIUS, BASE_MIN_SPLIT_RADIUS)
 
@@ -1102,11 +1102,13 @@ class GameEngine(
                             )
                         }
 
-                        // Split ball - like Ball Blast: cascading splits, half HP each time
+                        // Split ball - cascading splits; SPLIT_FRENZY uses lower HP ratio
+                        // since 3-way split creates exponentially more balls
                         // Tetris blocks don't split
                         if (ball.blockWidth <= 0f && ball.radius > minSplitRadius * 1.5f) {
                             val newRadius = ball.radius * 0.75f
-                            val newHp = (ball.maxHp * 0.5f).toInt().coerceAtLeast(1)
+                            val hpRatio = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 0.3f else 0.5f
+                            val newHp = (ball.maxHp * hpRatio).toInt().coerceAtLeast(1)
                             val newSides = when {
                                 newRadius > 50f -> 8
                                 newRadius > 38f -> 7
@@ -1164,7 +1166,9 @@ class GameEngine(
                             )
 
                             // SPLIT_FRENZY: 3rd child goes straight up for extra chaos
-                            if (levelConfig.levelType == LevelType.SPLIT_FRENZY) {
+                            // but only if ball count is still manageable (cap at 30)
+                            if (levelConfig.levelType == LevelType.SPLIT_FRENZY
+                                && (balls.size + newBalls.size - ballsToRemove.size) < 30) {
                                 val childColor3 = if (ball.isGolden) Color(0xFFFFAB00)
                                     else if (!canChildSplit) Color(0xFF1ABC9C)
                                     else Color(0xFFFF5722)
