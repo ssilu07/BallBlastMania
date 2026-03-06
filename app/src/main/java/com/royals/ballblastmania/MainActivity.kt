@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.ads.MobileAds
 import androidx.compose.runtime.CompositionLocalProvider
+import com.royals.ballblastmania.ads.InterstitialAdManager
 import com.royals.ballblastmania.ads.RewardedAdManager
 import com.royals.ballblastmania.game.*
 import com.royals.ballblastmania.screens.*
@@ -20,15 +21,17 @@ import com.royals.ballblastmania.ui.theme.LocalGameTheme
 class MainActivity : ComponentActivity() {
 
     private lateinit var rewardedAdManager: RewardedAdManager
+    private lateinit var interstitialAdManager: InterstitialAdManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MobileAds.initialize(this)
         rewardedAdManager = RewardedAdManager(this)
+        interstitialAdManager = InterstitialAdManager(this)
         enableEdgeToEdge()
         setContent {
             BallBlastManiaTheme {
-                BallBlastManiaApp(rewardedAdManager)
+                BallBlastManiaApp(rewardedAdManager, interstitialAdManager)
             }
         }
     }
@@ -45,7 +48,7 @@ sealed class AppScreen {
 }
 
 @Composable
-fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager) {
+fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager, interstitialAdManager: InterstitialAdManager) {
     val context = LocalContext.current
     val activity = context as Activity
     val gamePreferences = remember { GamePreferences(context) }
@@ -113,7 +116,9 @@ fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager) {
                 onGameOver = { score, coinsEarned, stats ->
                     gamePreferences.saveHighScore(screen.level, score)
                     gamePreferences.addCoins(coinsEarned / 2) // half coins on game over
-                    currentScreen = AppScreen.GameOver(screen.level, score, coinsEarned / 2, stats)
+                    interstitialAdManager.showAdIfReady(activity) {
+                        currentScreen = AppScreen.GameOver(screen.level, score, coinsEarned / 2, stats)
+                    }
                 },
                 onLevelComplete = { score, coinsEarned, stats ->
                     gamePreferences.saveHighScore(screen.level, score)
@@ -121,7 +126,9 @@ fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager) {
                     val starsEarned = Levels.calculateStars(screen.level, score)
                     gamePreferences.addStars(starsEarned)
                     gamePreferences.currentLevel = screen.level + 1
-                    currentScreen = AppScreen.LevelComplete(screen.level, score, starsEarned, coinsEarned, stats)
+                    interstitialAdManager.showAdIfReady(activity) {
+                        currentScreen = AppScreen.LevelComplete(screen.level, score, starsEarned, coinsEarned, stats)
+                    }
                 },
                 onRestart = {
                     val cannon = gamePreferences.selectedCannon
@@ -137,6 +144,12 @@ fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager) {
                 level = screen.level,
                 coinsEarned = screen.coinsEarned,
                 stats = screen.stats,
+                onWatchAdForExtraCoins = { onRewarded ->
+                    rewardedAdManager.showAd(activity) {
+                        gamePreferences.addCoins(screen.coinsEarned) // double coins bonus
+                        onRewarded()
+                    }
+                },
                 onRetry = {
                     val cannon = gamePreferences.selectedCannon
                     currentScreen = AppScreen.Game(screen.level, cannon)

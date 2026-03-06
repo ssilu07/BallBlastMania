@@ -29,6 +29,7 @@ fun GameOverScreen(
     level: Int,
     coinsEarned: Int = 0,
     stats: GameStats = GameStats(),
+    onWatchAdForExtraCoins: ((onRewarded: () -> Unit) -> Unit)? = null,
     onRetry: () -> Unit,
     onMenu: () -> Unit
 ) {
@@ -118,7 +119,10 @@ fun GameOverScreen(
             }
 
             // Coins earned (half on game over)
-            if (coinsEarned > 0) {
+            var bonusClaimed by remember { mutableStateOf(false) }
+            var displayCoins by remember { mutableIntStateOf(coinsEarned) }
+
+            if (displayCoins > 0) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -128,10 +132,62 @@ fun GameOverScreen(
                     Text("\uD83E\uDE99", fontSize = 14.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "+$coinsEarned coins saved",
+                        "+$displayCoins coins saved",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFFD700)
+                    )
+                }
+            }
+
+            // Watch Ad for extra coins
+            if (coinsEarned > 0 && !bonusClaimed) {
+                Box(
+                    modifier = Modifier
+                        .width(200.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFFF8F00), Color(0xFFFFB300))
+                            )
+                        )
+                        .clickable {
+                            if (onWatchAdForExtraCoins != null) {
+                                onWatchAdForExtraCoins {
+                                    displayCoins = coinsEarned * 2
+                                    bonusClaimed = true
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("\uD83C\uDFAC ", fontSize = 16.sp)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "AD \u2192 2x COINS",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            letterSpacing = 2.sp
+                        )
+                    }
+                }
+            } else if (bonusClaimed) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .background(themeColors.hudPanelDark, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text("\u2705", fontSize = 14.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "COINS DOUBLED!",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2ECC71)
                     )
                 }
             }

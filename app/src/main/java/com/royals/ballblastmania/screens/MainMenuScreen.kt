@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royals.ballblastmania.ads.BannerAd
 import com.royals.ballblastmania.game.GamePreferences
 import com.royals.ballblastmania.ui.theme.LocalGameTheme
 import kotlin.math.sin
@@ -215,6 +216,13 @@ fun MainMenuScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+
+        // Banner Ad at bottom
+        BannerAd(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+        )
 
         // ============ DAILY REWARD POPUP ============
         if (showDailyReward) {

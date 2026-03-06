@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royals.ballblastmania.ads.BannerAd
 import com.royals.ballblastmania.game.GamePreferences
 import com.royals.ballblastmania.game.Levels
 import com.royals.ballblastmania.game.LevelType
@@ -50,7 +51,7 @@ fun LevelSelectScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(16.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 0.dp)
         ) {
             // Header
             Row(
@@ -100,7 +101,8 @@ fun LevelSelectScreen(
                 columns = GridCells.Fixed(5),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 60.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 items((1..totalLevels).toList()) { level ->
                     val isUnlocked = level <= maxUnlocked
@@ -120,6 +122,9 @@ fun LevelSelectScreen(
                     )
                 }
             }
+
+            // Banner Ad at bottom
+            BannerAd()
         }
     }
 }
