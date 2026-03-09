@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ball Blast Mania"
+rootProject.name = "Cannon Ball Crusher"
 include(":app")
  

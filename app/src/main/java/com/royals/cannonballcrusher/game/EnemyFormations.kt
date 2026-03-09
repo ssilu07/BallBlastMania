@@ -1,8 +1,6 @@
-package com.royals.ballblastmania.game
+package com.royals.cannonballcrusher.game
 
 import androidx.compose.ui.graphics.Color
-import kotlin.math.abs
-import kotlin.math.sqrt
 
 /** Types of enemy formations */
 enum class EnemyShape {

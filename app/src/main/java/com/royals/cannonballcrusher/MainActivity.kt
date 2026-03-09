@@ -1,4 +1,4 @@
-package com.royals.ballblastmania
+package com.royals.cannonballcrusher
 
 import android.app.Activity
 import android.os.Bundle
@@ -10,13 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.ads.MobileAds
 import androidx.compose.runtime.CompositionLocalProvider
-import com.royals.ballblastmania.ads.InterstitialAdManager
-import com.royals.ballblastmania.ads.RewardedAdManager
-import com.royals.ballblastmania.game.*
-import com.royals.ballblastmania.screens.*
-import com.royals.ballblastmania.ui.theme.BallBlastManiaTheme
-import com.royals.ballblastmania.ui.theme.GameTheme
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.ads.InterstitialAdManager
+import com.royals.cannonballcrusher.ads.RewardedAdManager
+import com.royals.cannonballcrusher.game.*
+import com.royals.cannonballcrusher.screens.*
+import com.royals.cannonballcrusher.ui.theme.CannonBallCrusherTheme
+import com.royals.cannonballcrusher.ui.theme.GameTheme
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
         interstitialAdManager = InterstitialAdManager(this)
         enableEdgeToEdge()
         setContent {
-            BallBlastManiaTheme {
-                BallBlastManiaApp(rewardedAdManager, interstitialAdManager)
+            CannonBallCrusherTheme {
+                CannonBallCrusherApp(rewardedAdManager, interstitialAdManager)
             }
         }
     }
@@ -48,7 +48,7 @@ sealed class AppScreen {
 }
 
 @Composable
-fun BallBlastManiaApp(rewardedAdManager: RewardedAdManager, interstitialAdManager: InterstitialAdManager) {
+fun CannonBallCrusherApp(rewardedAdManager: RewardedAdManager, interstitialAdManager: InterstitialAdManager) {
     val context = LocalContext.current
     val activity = context as Activity
     val gamePreferences = remember { GamePreferences(context) }

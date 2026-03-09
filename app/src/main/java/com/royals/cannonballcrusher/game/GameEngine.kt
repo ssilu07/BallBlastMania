@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.game
+package com.royals.cannonballcrusher.game
 
 import androidx.compose.ui.graphics.Color
 import kotlin.math.abs

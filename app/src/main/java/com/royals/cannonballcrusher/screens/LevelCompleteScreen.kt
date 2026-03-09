@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.screens
+package com.royals.cannonballcrusher.screens
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -21,10 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.royals.ballblastmania.game.GamePreferences
-import com.royals.ballblastmania.game.GameStats
-import com.royals.ballblastmania.game.Levels
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.game.GamePreferences
+import com.royals.cannonballcrusher.game.GameStats
+import com.royals.cannonballcrusher.game.Levels
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
 import kotlin.math.sin
 import kotlin.random.Random
 

@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.ui.theme
+package com.royals.cannonballcrusher.ui.theme
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
@@ -8,7 +8,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
 
 private val GameColorScheme = darkColorScheme(
     primary = GameOrange,
@@ -24,7 +23,7 @@ private val GameColorScheme = darkColorScheme(
 )
 
 @Composable
-fun BallBlastManiaTheme(
+fun CannonBallCrusherTheme(
     content: @Composable () -> Unit
 ) {
     val view = LocalView.current

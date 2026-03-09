@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.ads
+package com.royals.cannonballcrusher.ads
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -7,7 +7,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
-import com.royals.ballblastmania.BuildConfig
+import com.royals.cannonballcrusher.BuildConfig
 
 @Composable
 fun BannerAd(modifier: Modifier = Modifier) {

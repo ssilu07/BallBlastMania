@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.screens
+package com.royals.cannonballcrusher.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -16,14 +16,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.royals.ballblastmania.ads.BannerAd
-import com.royals.ballblastmania.game.GamePreferences
-import com.royals.ballblastmania.game.Levels
-import com.royals.ballblastmania.game.LevelType
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.ads.BannerAd
+import com.royals.cannonballcrusher.game.GamePreferences
+import com.royals.cannonballcrusher.game.Levels
+import com.royals.cannonballcrusher.game.LevelType
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
 
 @Composable
 fun LevelSelectScreen(

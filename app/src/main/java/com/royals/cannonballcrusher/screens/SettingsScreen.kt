@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.screens
+package com.royals.cannonballcrusher.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,9 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.royals.ballblastmania.game.GamePreferences
-import com.royals.ballblastmania.ui.theme.GameTheme
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.game.GamePreferences
+import com.royals.cannonballcrusher.ui.theme.GameTheme
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
 
 @Composable
 fun SettingsScreen(
@@ -150,7 +150,7 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Ball Blast Mania",
+                    text = "Cannon Ball Crusher",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF6B35)

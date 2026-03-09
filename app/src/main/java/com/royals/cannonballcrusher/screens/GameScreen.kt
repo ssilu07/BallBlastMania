@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.screens
+package com.royals.cannonballcrusher.screens
 
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -46,11 +46,11 @@ import android.os.VibratorManager
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
-import com.royals.ballblastmania.R
-import com.royals.ballblastmania.game.*
-import com.royals.ballblastmania.ui.theme.GameThemeColors
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
-import com.royals.ballblastmania.ui.theme.applyTint
+import com.royals.cannonballcrusher.R
+import com.royals.cannonballcrusher.game.*
+import com.royals.cannonballcrusher.ui.theme.GameThemeColors
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.ui.theme.applyTint
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos

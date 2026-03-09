@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.screens
+package com.royals.cannonballcrusher.screens
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -22,9 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.royals.ballblastmania.ads.BannerAd
-import com.royals.ballblastmania.game.GamePreferences
-import com.royals.ballblastmania.ui.theme.LocalGameTheme
+import com.royals.cannonballcrusher.ads.BannerAd
+import com.royals.cannonballcrusher.game.GamePreferences
+import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
 import kotlin.math.sin
 
 @Composable
@@ -132,9 +132,9 @@ fun MainMenuScreen(
                 modifier = Modifier.scale(titlePulse * enterAnim.value)
             ) {
                 Text(
-                    text = "BALL BLAST",
+                    text = "CANNON BALL",
                     style = TextStyle(
-                        fontSize = 50.sp,
+                        fontSize = 44.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = themeColors.hudTextPrimary,
                         letterSpacing = 2.sp,
@@ -147,7 +147,7 @@ fun MainMenuScreen(
                 )
                 val glowAlpha = (sin(glowPhase) * 0.3f + 0.7f)
                 Text(
-                    text = "M A N I A",
+                    text = "C R U S H E R",
                     style = TextStyle(
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,

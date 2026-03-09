@@ -1,4 +1,4 @@
-package com.royals.ballblastmania
+package com.royals.cannonballcrusher
 
 import org.junit.Test
 

@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.ads
+package com.royals.cannonballcrusher.ads
 
 import android.app.Activity
 import android.content.Context
@@ -8,7 +8,7 @@ import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
-import com.royals.ballblastmania.BuildConfig
+import com.royals.cannonballcrusher.BuildConfig
 
 class RewardedAdManager(context: Context) {
 

@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.ui.theme
+package com.royals.cannonballcrusher.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

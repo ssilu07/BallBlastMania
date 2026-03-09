@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.royals.ballblastmania"
+    namespace = "com.royals.cannonballcrusher"
     compileSdk {
         version = release(36)
     }
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.royals.ballblastmania"
+        applicationId = "com.royals.cannonballcrusher"
         minSdk = 24
         targetSdk = 36
         versionCode = 3

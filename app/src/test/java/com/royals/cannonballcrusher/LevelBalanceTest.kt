@@ -1,6 +1,6 @@
-package com.royals.ballblastmania
+package com.royals.cannonballcrusher
 
-import com.royals.ballblastmania.game.*
+import com.royals.cannonballcrusher.game.*
 import org.junit.Test
 import kotlin.math.abs
 
@@ -19,7 +19,7 @@ import kotlin.math.abs
  *   - Max balls on screen at once
  *   - Total balls destroyed
  *
- * Run with: ./gradlew test --tests "com.royals.ballblastmania.LevelBalanceTest"
+ * Run with: ./gradlew test --tests "com.royals.cannonballcrusher.LevelBalanceTest"
  */
 class LevelBalanceTest {
 

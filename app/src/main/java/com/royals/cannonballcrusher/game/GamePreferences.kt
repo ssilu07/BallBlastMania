@@ -1,4 +1,4 @@
-package com.royals.ballblastmania.game
+package com.royals.cannonballcrusher.game
 
 import android.content.Context
 import java.util.Calendar
