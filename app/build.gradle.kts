@@ -12,7 +12,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("../keystore.jks")
+            storeFile = file("D:/java/Key/cannon_ball_crusher.jks")
             storePassword = "8750257510"
             keyAlias = "key0"
             keyPassword = "8750257510"
