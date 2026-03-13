@@ -160,7 +160,16 @@ enum class LevelType {
     GOLDEN_WAVE,      // golden balls that drop 3x coins
     TETRIS_DROP,      // rows of rectangular blocks descending from the top
     SPLIT_FRENZY,     // one massive ball splits into 3 → chain reaction madness
-    MIXED_WAVE        // random mix of armored, golden, and normal balls
+    MIXED_WAVE,       // random mix of armored, golden, and normal balls
+    BOUNCY_CHAOS,     // super bouncy balls with erratic movement
+    GROWING,          // balls grow in size over time — kill them fast!
+    ZIGZAG,           // balls zigzag horizontally while falling (sinusoidal)
+    METEOR_SHOWER,    // fast-falling balls that explode into fragments on ground
+    TITAN,            // one massive ball that spawns minion balls periodically
+    GRAVITY_PULSE,    // gravity alternates between heavy and floaty every few seconds
+    PINBALL,          // minimal gravity, balls ping-pong off walls at high speed
+    DUEL,             // balls come one by one — each one tougher than the last
+    BOSS_SPAWNER      // rectangle boss at top that spawns balls — destroy the spawner!
 }
 
 data class LevelConfig(
@@ -339,24 +348,42 @@ object Levels {
     private fun getSpecialType(n: Int): LevelType? = when (n) {
         7 -> LevelType.RAIN
         8 -> LevelType.GOLDEN_WAVE
+        9 -> LevelType.PINBALL
+        6 -> LevelType.BOSS_SPAWNER
+        11 -> LevelType.DUEL
         12 -> LevelType.ARMORED
+        13 -> LevelType.ZIGZAG
         14 -> LevelType.MINI_BOSS_DUO
+        16 -> LevelType.BOUNCY_CHAOS
         17 -> LevelType.SPEED_RUSH
         18 -> LevelType.TETRIS_DROP
+        19 -> LevelType.METEOR_SHOWER
         21 -> LevelType.SPLIT_FRENZY
         22 -> LevelType.GOLDEN_WAVE
+        23 -> LevelType.GROWING
         24 -> LevelType.MIXED_WAVE
         26 -> LevelType.RAIN
-        else -> if (n >= 27) {
-            when ((n - 27) % 12) {
+        27 -> LevelType.GRAVITY_PULSE
+        28 -> LevelType.TITAN
+        else -> if (n >= 29) {
+            when ((n - 29) % 20) {
                 0 -> LevelType.RAIN
                 1 -> LevelType.GOLDEN_WAVE
                 2 -> LevelType.ARMORED
                 3 -> LevelType.SPLIT_FRENZY
+                4 -> LevelType.BOUNCY_CHAOS
                 5 -> LevelType.MINI_BOSS_DUO
                 6 -> LevelType.MIXED_WAVE
+                7 -> LevelType.ZIGZAG
                 8 -> LevelType.SPEED_RUSH
                 9 -> LevelType.TETRIS_DROP
+                10 -> LevelType.GROWING
+                11 -> LevelType.METEOR_SHOWER
+                12 -> LevelType.GRAVITY_PULSE
+                13 -> LevelType.PINBALL
+                14 -> LevelType.TITAN
+                15 -> LevelType.DUEL
+                16 -> LevelType.BOSS_SPAWNER
                 else -> null
             }
         } else null
@@ -407,20 +434,20 @@ object Levels {
             LevelType.TETRIS_DROP -> createTetrisDropConfig(n)
             LevelType.SPLIT_FRENZY -> createSplitFrenzyConfig(n)
             LevelType.MIXED_WAVE -> createMixedWaveConfig(n)
+            LevelType.BOUNCY_CHAOS -> createBouncyChaosConfig(n)
+            LevelType.GROWING -> createGrowingConfig(n)
+            LevelType.ZIGZAG -> createZigzagConfig(n)
+            LevelType.METEOR_SHOWER -> createMeteorShowerConfig(n)
+            LevelType.TITAN -> createTitanConfig(n)
+            LevelType.GRAVITY_PULSE -> createGravityPulseConfig(n)
+            LevelType.PINBALL -> createPinballConfig(n)
+            LevelType.DUEL -> createDuelConfig(n)
+            LevelType.BOSS_SPAWNER -> createBossSpawnerConfig(n)
             else -> createNormalConfig(n)
         }
 
-        // ════════════════════════════════════════
-        //  L19: Giant split ball (1 huge ball, many generations)
-        // ════════════════════════════════════════
-        if (n == 19) return LevelConfig(
-            levelNumber = n, ballCount = 1, baseHp = 60 + n * 3,
-            ballSpeed = 30f, ballRadiusMin = 120f, ballRadiusMax = 120f,
-            formationType = FormationType.RANDOM, levelType = LevelType.NORMAL
-        )
-
-        // Snake chain: rare special levels from level 23+
-        val isSnakeLevel = n >= 23 && n % 10 == 3
+        // Snake chain: rare special levels from level 33+
+        val isSnakeLevel = n >= 33 && n % 10 == 3
 
         return createNormalConfig(n, if (isSnakeLevel) LevelType.SNAKE_CHAIN else LevelType.NORMAL)
     }
@@ -561,6 +588,126 @@ object Levels {
         ballRadiusMin = 35f, ballRadiusMax = 75f,
         formationType = FormationType.WAVE,
         levelType = LevelType.MIXED_WAVE
+    )
+
+    // ════════════════════════════════════════
+    //  METEOR_SHOWER — fast-falling balls that explode into fragments
+    // ════════════════════════════════════════
+    private fun createMeteorShowerConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 20 -> 6; n <= 30 -> 8; else -> (8 + (n - 30) / 4).coerceAtMost(14) },
+        baseHp = when { n <= 20 -> 4 + n; n <= 30 -> 6 + n * 2; else -> 8 + n * 3 },
+        ballSpeed = 120f + n * 3f, // very fast falling
+        ballRadiusMin = 30f, ballRadiusMax = 55f,
+        formationType = FormationType.RANDOM,
+        levelType = LevelType.METEOR_SHOWER
+    )
+
+    // ════════════════════════════════════════
+    //  TITAN — massive ball that spawns minions
+    // ════════════════════════════════════════
+    private fun createTitanConfig(n: Int): LevelConfig {
+        val titanHp = when { n <= 30 -> 60 + n * 5; else -> 80 + n * 8 }
+        val titanRadius = when { n <= 30 -> 140f; else -> (140f + (n - 30) * 0.5f).coerceAtMost(160f) }
+        return LevelConfig(
+            levelNumber = n, ballCount = 1, baseHp = titanHp,
+            ballSpeed = 15f,
+            ballRadiusMin = titanRadius, ballRadiusMax = titanRadius,
+            formationType = FormationType.RANDOM,
+            levelType = LevelType.TITAN, isBoss = true
+        )
+    }
+
+    // ════════════════════════════════════════
+    //  GRAVITY_PULSE — alternating heavy/floaty gravity
+    // ════════════════════════════════════════
+    private fun createGravityPulseConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 28 -> 4; n <= 38 -> 5; else -> (5 + (n - 38) / 4).coerceAtMost(8) },
+        baseHp = when { n <= 28 -> 8 + n * 2; else -> 12 + n * 3 },
+        ballSpeed = 40f + n * 2f,
+        ballRadiusMin = 35f, ballRadiusMax = 65f,
+        formationType = FormationType.DIAMOND,
+        levelType = LevelType.GRAVITY_PULSE
+    )
+
+    // ════════════════════════════════════════
+    //  PINBALL — minimal gravity, balls ping-pong at high speed
+    // ════════════════════════════════════════
+    private fun createPinballConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 12 -> 3; n <= 22 -> 4; else -> (4 + (n - 22) / 4).coerceAtMost(7) },
+        baseHp = when { n <= 12 -> 5 + n * 2; n <= 22 -> 8 + n * 3; else -> 10 + n * 4 },
+        ballSpeed = 80f + n * 3f,
+        ballRadiusMin = 25f, ballRadiusMax = 45f,
+        formationType = FormationType.PINCER,
+        levelType = LevelType.PINBALL
+    )
+
+    // ════════════════════════════════════════
+    //  BOUNCY_CHAOS — super bouncy erratic balls
+    // ════════════════════════════════════════
+    private fun createBouncyChaosConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 20 -> 4; n <= 30 -> 5; else -> (5 + (n - 30) / 4).coerceAtMost(9) },
+        baseHp = when { n <= 20 -> 6 + n * 2; else -> 10 + n * 3 },
+        ballSpeed = 50f + n * 3f,
+        ballRadiusMin = 30f, ballRadiusMax = 60f,
+        formationType = FormationType.RANDOM,
+        levelType = LevelType.BOUNCY_CHAOS
+    )
+
+    // ════════════════════════════════════════
+    //  GROWING — balls grow bigger over time
+    // ════════════════════════════════════════
+    private fun createGrowingConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 25 -> 3; n <= 35 -> 4; else -> (4 + (n - 35) / 5).coerceAtMost(7) },
+        baseHp = when { n <= 25 -> 8 + n * 2; else -> 12 + n * 3 },
+        ballSpeed = 30f + n * 1.5f,
+        ballRadiusMin = 25f, ballRadiusMax = 40f,  // start small, they grow!
+        formationType = FormationType.WAVE,
+        levelType = LevelType.GROWING
+    )
+
+    // ════════════════════════════════════════
+    //  ZIGZAG — balls zigzag horizontally while falling
+    // ════════════════════════════════════════
+    private fun createZigzagConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 15 -> 4; n <= 25 -> 5; else -> (5 + (n - 25) / 4).coerceAtMost(8) },
+        baseHp = when { n <= 15 -> 6 + n * 2; n <= 25 -> 8 + n * 3; else -> 10 + n * 4 },
+        ballSpeed = 35f + n * 2f,
+        ballRadiusMin = 35f, ballRadiusMax = 65f,
+        formationType = FormationType.SNAKE,
+        levelType = LevelType.ZIGZAG
+    )
+
+    // ════════════════════════════════════════
+    //  BOSS_SPAWNER — rectangle boss at top spawns balls
+    // ════════════════════════════════════════
+    private fun createBossSpawnerConfig(n: Int): LevelConfig {
+        val bossHp = when { n <= 10 -> 40 + n * 4; n <= 20 -> 50 + n * 6; else -> 60 + n * 8 }
+        return LevelConfig(
+            levelNumber = n, ballCount = 1, baseHp = bossHp,
+            ballSpeed = 40f + n * 2f,
+            ballRadiusMin = 50f, ballRadiusMax = 50f,
+            formationType = FormationType.RANDOM,
+            levelType = LevelType.BOSS_SPAWNER, isBoss = true
+        )
+    }
+
+    // ════════════════════════════════════════
+    //  DUEL — balls come one by one, each tougher
+    // ════════════════════════════════════════
+    private fun createDuelConfig(n: Int) = LevelConfig(
+        levelNumber = n,
+        ballCount = when { n <= 12 -> 5; n <= 22 -> 6; else -> (6 + (n - 22) / 5).coerceAtMost(10) },
+        baseHp = when { n <= 12 -> 10 + n * 3; n <= 22 -> 15 + n * 4; else -> 20 + n * 5 },
+        ballSpeed = 30f + n * 1.5f,
+        ballRadiusMin = 55f, ballRadiusMax = 85f, // bigger balls, one at a time
+        formationType = FormationType.RANDOM,
+        levelType = LevelType.DUEL
     )
 
     /** Difficulty label based on level number */

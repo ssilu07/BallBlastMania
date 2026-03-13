@@ -162,6 +162,15 @@ private fun LevelCell(
         LevelType.SPEED_RUSH -> Color(0xFFFF5722)
         LevelType.SNAKE_CHAIN -> Color(0xFF1ABC9C)
         LevelType.TETRIS_DROP -> Color(0xFF00BCD4)
+        LevelType.BOUNCY_CHAOS -> Color(0xFFFF1744)
+        LevelType.GROWING -> Color(0xFF76FF03)
+        LevelType.ZIGZAG -> Color(0xFF536DFE)
+        LevelType.METEOR_SHOWER -> Color(0xFFFF6600)
+        LevelType.TITAN -> Color(0xFF6A1B9A)
+        LevelType.GRAVITY_PULSE -> Color(0xFF00E5FF)
+        LevelType.PINBALL -> Color(0xFFFFD600)
+        LevelType.DUEL -> Color(0xFFC0392B)
+        LevelType.BOSS_SPAWNER -> Color(0xFFB71C1C)
         else -> null
     }
 

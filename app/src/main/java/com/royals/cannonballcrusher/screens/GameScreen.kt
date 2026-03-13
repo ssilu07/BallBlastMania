@@ -952,6 +952,15 @@ fun GameScreen(
                 LevelType.TETRIS_DROP -> "TETRIS DROP"
                 LevelType.SPLIT_FRENZY -> "SPLIT FRENZY"
                 LevelType.MIXED_WAVE -> "MIXED WAVE"
+                LevelType.BOUNCY_CHAOS -> "BOUNCY CHAOS"
+                LevelType.GROWING -> "GROWING THREAT"
+                LevelType.ZIGZAG -> "ZIGZAG MADNESS"
+                LevelType.METEOR_SHOWER -> "METEOR SHOWER"
+                LevelType.TITAN -> "TITAN BATTLE"
+                LevelType.GRAVITY_PULSE -> "GRAVITY PULSE"
+                LevelType.PINBALL -> "PINBALL FRENZY"
+                LevelType.DUEL -> "DUEL"
+                LevelType.BOSS_SPAWNER -> "BOSS SPAWNER"
                 LevelType.NORMAL -> ""
             }
             val typeColor = when (levelConfig.levelType) {
@@ -965,6 +974,15 @@ fun GameScreen(
                 LevelType.TETRIS_DROP -> Color(0xFF00BCD4)
                 LevelType.SPLIT_FRENZY -> Color(0xFFFF1744)
                 LevelType.MIXED_WAVE -> Color(0xFF7C4DFF)
+                LevelType.BOUNCY_CHAOS -> Color(0xFFFF1744)
+                LevelType.GROWING -> Color(0xFF76FF03)
+                LevelType.ZIGZAG -> Color(0xFF536DFE)
+                LevelType.METEOR_SHOWER -> Color(0xFFFF6600)
+                LevelType.TITAN -> Color(0xFF6A1B9A)
+                LevelType.GRAVITY_PULSE -> Color(0xFF00E5FF)
+                LevelType.PINBALL -> Color(0xFFFFD600)
+                LevelType.DUEL -> Color(0xFFC0392B)
+                LevelType.BOSS_SPAWNER -> Color(0xFFB71C1C)
                 LevelType.NORMAL -> Color(0xFF5D7A9A)
             }
 
@@ -1925,7 +1943,18 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
     val cy = ball.y
     val halfW = ball.blockWidth / 2f
     val halfH = ball.radius
-    val cr = 6f
+    val cr = if (ball.tetrisRow == -99) 14f else 6f
+
+    // Boss Spawner: pulsing red glow aura
+    if (ball.tetrisRow == -99) {
+        val glowAlpha = (0.12f + 0.08f * kotlin.math.sin(System.currentTimeMillis() / 300.0).toFloat()).coerceIn(0f, 0.25f)
+        drawRoundRect(
+            color = Color(0xFFFF0000).copy(alpha = glowAlpha),
+            topLeft = Offset(cx - halfW - 8f, cy - halfH - 8f),
+            size = Size(ball.blockWidth + 16f, halfH * 2f + 16f),
+            cornerRadius = CornerRadius(cr + 6f)
+        )
+    }
 
     val baseColor = ball.color.applyTint(theme.ballTint, theme.ballTintStrength)
     val darkColor = Color(
@@ -2011,14 +2040,32 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
         )
     }
 
-    // 8. HP text
-    val fontSize = halfH * 0.7f
-    textPaint.textSize = fontSize
-    textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-    textPaint.color = android.graphics.Color.argb(150, 0, 0, 0)
-    drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx + 2.5f, cy + fontSize * 0.35f + 3f, textPaint)
-    textPaint.color = android.graphics.Color.WHITE
-    drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx, cy + fontSize * 0.35f, textPaint)
+    // 8. HP text (or "BOSS" label for boss spawner)
+    if (ball.tetrisRow == -99) {
+        // Boss Spawner: show "BOSS" label + HP below
+        val bossLabelSize = halfH * 0.65f
+        textPaint.textSize = bossLabelSize
+        textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textPaint.letterSpacing = 0.15f
+        textPaint.color = android.graphics.Color.argb(150, 0, 0, 0)
+        drawContext.canvas.nativeCanvas.drawText("BOSS", cx + 2.5f, cy - halfH * 0.05f + 3f, textPaint)
+        textPaint.color = android.graphics.Color.WHITE
+        drawContext.canvas.nativeCanvas.drawText("BOSS", cx, cy - halfH * 0.05f, textPaint)
+        // HP below BOSS text
+        val hpSize = halfH * 0.45f
+        textPaint.textSize = hpSize
+        textPaint.letterSpacing = 0f
+        textPaint.color = android.graphics.Color.argb(180, 255, 200, 200)
+        drawContext.canvas.nativeCanvas.drawText("HP: ${ball.hp}", cx, cy + halfH * 0.55f, textPaint)
+    } else {
+        val fontSize = halfH * 0.7f
+        textPaint.textSize = fontSize
+        textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textPaint.color = android.graphics.Color.argb(150, 0, 0, 0)
+        drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx + 2.5f, cy + fontSize * 0.35f + 3f, textPaint)
+        textPaint.color = android.graphics.Color.WHITE
+        drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx, cy + fontSize * 0.35f, textPaint)
+    }
 }
 
 private fun DrawScope.drawFloatingTexts(engine: GameEngine, paint: Paint) {

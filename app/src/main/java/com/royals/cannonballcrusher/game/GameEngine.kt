@@ -143,6 +143,19 @@ class GameEngine(
     private val TETRIS_BLOCK_HEIGHT = 60f
     private val TETRIS_BLOCK_GAP = 4f
 
+    // Boss Spawner state - rectangle boss at top that spawns balls
+    private var bossSpawnerActive = false
+    private var bossSpawnTimer = 0f
+    private val bossSpawnInterval = 2.5f // seconds between ball spawns
+
+    // Titan state - spawns minions periodically
+    private var titanMinionTimer = 0f
+    private val titanMinionInterval = 3.5f // seconds between minion spawns
+
+    // Gravity pulse state
+    private var gravityPulseTimer = 0f
+    private val gravityPulseCycle = 4f // seconds per full cycle (2s heavy + 2s floaty)
+
     private val ballColors = listOf(
         Color(0xFFE74C3C), Color(0xFFE67E22), Color(0xFFF1C40F),
         Color(0xFF2ECC71), Color(0xFF1ABC9C), Color(0xFF3498DB),
@@ -180,6 +193,33 @@ class GameEngine(
             LevelType.MIXED_WAVE -> {
                 val initialCount = minOf(2, levelConfig.ballCount)
                 repeat(initialCount) { spawnMixedBall() }
+            }
+            LevelType.BOUNCY_CHAOS -> {
+                val initialCount = minOf(2, levelConfig.ballCount)
+                repeat(initialCount) { spawnBouncyBall() }
+            }
+            LevelType.GROWING -> {
+                val initialCount = minOf(1 + cannonUpgrades.fireRateLevel / 3, levelConfig.ballCount)
+                repeat(initialCount) { spawnGrowingBall() }
+            }
+            LevelType.ZIGZAG -> {
+                val initialCount = minOf(2, levelConfig.ballCount)
+                repeat(initialCount) { spawnZigzagBall() }
+            }
+            LevelType.DUEL -> spawnDuelBall()
+            LevelType.BOSS_SPAWNER -> {
+                bossSpawnerActive = true
+                spawnBossSpawnerBlock()
+            }
+            LevelType.METEOR_SHOWER -> {
+                repeat(minOf(3, levelConfig.ballCount)) { spawnMeteorBall() }
+            }
+            LevelType.TITAN -> spawnTitanBall()
+            LevelType.GRAVITY_PULSE -> {
+                repeat(minOf(2, levelConfig.ballCount)) { spawnBall() }
+            }
+            LevelType.PINBALL -> {
+                repeat(minOf(2, levelConfig.ballCount)) { spawnPinballBall() }
             }
             LevelType.SPEED_RUSH, LevelType.NORMAL -> {
                 val upgradeBonus = cannonUpgrades.fireRateLevel / 3
@@ -433,6 +473,233 @@ class GameEngine(
             velocityX = rand(-speed * 0.5f, speed * 0.5f),
             velocityY = rand(10f, speed * 0.12f),
             color = color, sides = sides, armorHp = armorHp, isGolden = isGolden
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnBossSpawnerBlock() {
+        val bossWidth = screenWidth * 0.6f
+        val bossHeight = 50f // half-height stored in radius
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier).toInt().coerceAtLeast(10)
+        balls.add(Ball(
+            id = nextBallId++,
+            x = screenWidth / 2f, y = bossHeight + 30f, // positioned near top
+            radius = bossHeight, hp = hp, maxHp = hp,
+            velocityX = 0f, velocityY = 0f,
+            color = Color(0xFFB71C1C), // dark red
+            sides = 4,
+            blockWidth = bossWidth,
+            tetrisRow = -99 // special marker for boss spawner
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnBossSpawnerBall() {
+        // Find the boss block
+        val boss = balls.find { it.tetrisRow == -99 } ?: return
+        val radius = rand(22f, 40f)
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.15f, 0.3f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        // Ball spawns from the bottom of the boss block
+        balls.add(Ball(
+            id = nextBallId++,
+            x = boss.x + rand(-boss.blockWidth * 0.3f, boss.blockWidth * 0.3f),
+            y = boss.y + boss.radius + radius + 5f,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-speed * 0.4f, speed * 0.4f),
+            velocityY = rand(speed * 0.2f, speed * 0.5f),
+            color = ballColors[random.nextInt(ballColors.size)], sides = sides
+        ))
+        // Spawn burst particles from boss
+        repeat(6) {
+            particles.add(Particle(
+                x = boss.x + rand(-boss.blockWidth * 0.2f, boss.blockWidth * 0.2f),
+                y = boss.y + boss.radius,
+                velocityX = rand(-100f, 100f), velocityY = rand(50f, 200f),
+                radius = rand(3f, 6f), color = Color(0xFFFF5252),
+                life = rand(0.3f, 0.5f), maxLife = 0.5f
+            ))
+        }
+    }
+
+    private fun spawnDuelBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        // Each successive ball is tougher: HP and radius scale with wave number
+        val wave = ballsSpawned + 1
+        val totalWaves = levelConfig.ballCount
+        val progress = wave.toFloat() / totalWaves // 0..1
+        val radius = levelConfig.ballRadiusMin + (levelConfig.ballRadiusMax - levelConfig.ballRadiusMin) * progress
+        val hpScale = 0.6f + progress * 0.8f // first ball 60% HP, last ball 140% HP
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * hpScale).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        // Color gets warmer as waves progress (green → yellow → orange → red)
+        val duelColors = listOf(
+            Color(0xFF2ECC71), Color(0xFF27AE60), Color(0xFFF1C40F),
+            Color(0xFFE67E22), Color(0xFFE74C3C), Color(0xFFC0392B),
+            Color(0xFF8E44AD), Color(0xFF6C3483), Color(0xFFFF1744), Color(0xFFD50000)
+        )
+        val colorIdx = ((progress * (duelColors.size - 1)).toInt()).coerceIn(0, duelColors.size - 1)
+        balls.add(Ball(
+            id = nextBallId++,
+            x = screenWidth / 2f, y = -radius * 2,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-speed * 0.3f, speed * 0.3f),
+            velocityY = rand(8f, speed * 0.1f),
+            color = duelColors[colorIdx], sides = sides
+        ))
+        ballsSpawned++
+        // Floating text announcing wave number
+        floatingTexts.add(FloatingText(
+            x = screenWidth / 2f, y = screenHeight * 0.25f,
+            text = "$wave / $totalWaves",
+            color = duelColors[colorIdx],
+            fontSize = 40f, life = 1.5f
+        ))
+    }
+
+    private fun spawnMeteorBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        val radius = rand(levelConfig.ballRadiusMin, levelConfig.ballRadiusMax)
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        val meteorColors = listOf(Color(0xFFFF6600), Color(0xFFFF4444), Color(0xFFFF8800), Color(0xFFDD2C00))
+        balls.add(Ball(
+            id = nextBallId++,
+            x = rand(radius + 30f, screenWidth - radius - 30f), y = -radius * 3,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-speed * 0.2f, speed * 0.2f),
+            velocityY = speed * rand(0.7f, 1.0f), // fast downward
+            color = meteorColors[random.nextInt(meteorColors.size)], sides = sides
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnTitanBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        val config = EnemyFormations.getConfig(levelConfig, difficulty, screenWidth, screenHeight)
+        val radius = config.ballRadius
+        val hp = config.ballHp
+        balls.add(Ball(
+            id = nextBallId++,
+            x = screenWidth / 2f, y = -radius * 2,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-10f, 10f), velocityY = rand(5f, 12f),
+            color = Color(0xFF6A1B9A), sides = 8 // deep purple for titan
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnTitanMinion() {
+        // Find the titan ball (largest ball on screen)
+        val titan = balls.maxByOrNull { it.radius } ?: return
+        val minionRadius = rand(18f, 28f)
+        val minionHp = (levelConfig.baseHp * difficulty.hpMultiplier * 0.15f).toInt().coerceAtLeast(1)
+        val speed = 60f + levelConfig.levelNumber * 2f
+        val angle = random.nextFloat() * 2f * kotlin.math.PI.toFloat()
+        val minionColors = listOf(Color(0xFFAB47BC), Color(0xFFCE93D8), Color(0xFF9C27B0), Color(0xFFBA68C8))
+        balls.add(Ball(
+            id = nextBallId++,
+            x = titan.x + kotlin.math.cos(angle.toDouble()).toFloat() * (titan.radius + minionRadius),
+            y = titan.y + kotlin.math.sin(angle.toDouble()).toFloat() * (titan.radius + minionRadius),
+            radius = minionRadius, hp = minionHp, maxHp = minionHp,
+            velocityX = kotlin.math.cos(angle.toDouble()).toFloat() * speed + rand(-40f, 40f),
+            velocityY = kotlin.math.sin(angle.toDouble()).toFloat() * speed,
+            color = minionColors[random.nextInt(minionColors.size)], sides = 6
+        ))
+        // Spawn particle burst from titan
+        repeat(8) {
+            particles.add(Particle(
+                x = titan.x, y = titan.y,
+                velocityX = rand(-200f, 200f), velocityY = rand(-200f, 200f),
+                radius = rand(3f, 7f), color = Color(0xFFCE93D8),
+                life = rand(0.3f, 0.6f), maxLife = 0.6f
+            ))
+        }
+    }
+
+    private fun spawnPinballBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        if (balls.size >= difficulty.maxBallsOnScreen) return
+        val radius = rand(levelConfig.ballRadiusMin, levelConfig.ballRadiusMax)
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        // Enter from sides with high horizontal speed
+        val fromLeft = random.nextBoolean()
+        val pinballColors = listOf(Color(0xFFFFD600), Color(0xFFFF6D00), Color(0xFF00E5FF), Color(0xFFFF1744), Color(0xFF76FF03))
+        balls.add(Ball(
+            id = nextBallId++,
+            x = if (fromLeft) -radius else screenWidth + radius,
+            y = rand(radius, screenHeight * 0.3f),
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = if (fromLeft) speed * rand(0.6f, 1.0f) else -speed * rand(0.6f, 1.0f),
+            velocityY = rand(-speed * 0.3f, speed * 0.3f),
+            color = pinballColors[random.nextInt(pinballColors.size)], sides = sides
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnBouncyBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        if (balls.size >= difficulty.maxBallsOnScreen) return
+        val radius = rand(levelConfig.ballRadiusMin, levelConfig.ballRadiusMax)
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        // Bouncy balls enter from random sides with high velocity
+        val spawnSide = random.nextInt(3)
+        val startX: Float; val startY: Float; val velX: Float; val velY: Float
+        when (spawnSide) {
+            0 -> { startX = -radius; startY = rand(-radius, screenHeight * 0.1f); velX = speed * rand(0.6f, 1.0f); velY = rand(10f, speed * 0.2f) }
+            1 -> { startX = screenWidth + radius; startY = rand(-radius, screenHeight * 0.1f); velX = -speed * rand(0.6f, 1.0f); velY = rand(10f, speed * 0.2f) }
+            else -> { startX = rand(radius + 20f, screenWidth - radius - 20f); startY = -radius * 2; velX = rand(-speed * 0.7f, speed * 0.7f); velY = rand(speed * 0.3f, speed * 0.5f) }
+        }
+        val bouncyColors = listOf(Color(0xFFFF1744), Color(0xFFFF9100), Color(0xFFFFEA00), Color(0xFF00E676), Color(0xFF00B0FF), Color(0xFFD500F9))
+        balls.add(Ball(
+            id = nextBallId++, x = startX, y = startY, radius = radius,
+            hp = hp, maxHp = hp, velocityX = velX, velocityY = velY,
+            color = bouncyColors[random.nextInt(bouncyColors.size)], sides = sides
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnGrowingBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        if (balls.size >= difficulty.maxBallsOnScreen) return
+        val radius = rand(levelConfig.ballRadiusMin, levelConfig.ballRadiusMax) // starts small
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        val growColors = listOf(Color(0xFF76FF03), Color(0xFF00E676), Color(0xFF1DE9B6), Color(0xFF00BFA5), Color(0xFF64DD17))
+        balls.add(Ball(
+            id = nextBallId++,
+            x = rand(radius + 20f, screenWidth - radius - 20f), y = -radius * 2,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-speed * 0.4f, speed * 0.4f),
+            velocityY = rand(10f, speed * 0.12f),
+            color = growColors[random.nextInt(growColors.size)], sides = sides
+        ))
+        ballsSpawned++
+    }
+
+    private fun spawnZigzagBall() {
+        if (ballsSpawned >= levelConfig.ballCount) return
+        if (balls.size >= difficulty.maxBallsOnScreen) return
+        val radius = rand(levelConfig.ballRadiusMin, levelConfig.ballRadiusMax)
+        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
+        val speed = levelConfig.ballSpeed * difficulty.ballSpeedMultiplier
+        val sides = when { radius > 50f -> 8; radius > 38f -> 7; else -> 6 }
+        val zigzagColors = listOf(Color(0xFF448AFF), Color(0xFF536DFE), Color(0xFF7C4DFF), Color(0xFFE040FB), Color(0xFF18FFFF))
+        balls.add(Ball(
+            id = nextBallId++,
+            x = rand(radius + 40f, screenWidth - radius - 40f), y = -radius * 2,
+            radius = radius, hp = hp, maxHp = hp,
+            velocityX = rand(-speed * 0.3f, speed * 0.3f),
+            velocityY = rand(10f, speed * 0.12f),
+            color = zigzagColors[random.nextInt(zigzagColors.size)], sides = sides
         ))
         ballsSpawned++
     }
@@ -736,6 +1003,91 @@ class GameEngine(
                     if (spawnTimer >= difficulty.spawnIntervalSeconds) { spawnTimer -= difficulty.spawnIntervalSeconds; spawnMixedBall() }
                 }
             }
+            LevelType.DUEL -> {
+                // One at a time — spawn next only when all balls (including split children) are gone
+                if (balls.isEmpty() && ballsSpawned < levelConfig.ballCount) {
+                    spawnDuelBall()
+                }
+            }
+            LevelType.BOSS_SPAWNER -> {
+                // Boss spawner continuously spawns balls while the boss block is alive
+                if (bossSpawnerActive && balls.any { it.tetrisRow == -99 }) {
+                    bossSpawnTimer += dt
+                    if (bossSpawnTimer >= bossSpawnInterval && balls.size < 10) {
+                        bossSpawnTimer -= bossSpawnInterval
+                        spawnBossSpawnerBall()
+                    }
+                }
+            }
+            LevelType.METEOR_SHOWER -> {
+                spawnTimer += dt
+                val meteorInterval = (difficulty.spawnIntervalSeconds * 0.5f).coerceAtLeast(0.3f)
+                while (spawnTimer >= meteorInterval && ballsSpawned < levelConfig.ballCount) {
+                    spawnTimer -= meteorInterval; spawnMeteorBall()
+                }
+            }
+            LevelType.TITAN -> {
+                // Titan spawns minions periodically (minions don't count toward ballCount)
+                titanMinionTimer += dt
+                if (titanMinionTimer >= titanMinionInterval && balls.size < 12) {
+                    titanMinionTimer -= titanMinionInterval
+                    spawnTitanMinion()
+                }
+            }
+            LevelType.GRAVITY_PULSE -> {
+                if (balls.size >= difficulty.maxBallsOnScreen) return
+                formationTimer += dt
+                while (formationIndex < formationSlots.size && formationTimer >= formationSlots[formationIndex].delaySeconds) {
+                    if (balls.size >= difficulty.maxBallsOnScreen) break
+                    val slot = formationSlots[formationIndex]; spawnBallFromFormation(slot); formationIndex++
+                }
+                if (formationIndex >= formationSlots.size && ballsSpawned < levelConfig.ballCount) {
+                    spawnTimer += dt
+                    if (spawnTimer >= difficulty.spawnIntervalSeconds) { spawnTimer -= difficulty.spawnIntervalSeconds; spawnBall() }
+                }
+            }
+            LevelType.PINBALL -> {
+                if (balls.size >= difficulty.maxBallsOnScreen) return
+                spawnTimer += dt
+                val pinballInterval = difficulty.spawnIntervalSeconds * 0.9f
+                while (spawnTimer >= pinballInterval && ballsSpawned < levelConfig.ballCount) {
+                    if (balls.size >= difficulty.maxBallsOnScreen) break
+                    spawnTimer -= pinballInterval; spawnPinballBall()
+                }
+            }
+            LevelType.BOUNCY_CHAOS -> {
+                if (balls.size >= difficulty.maxBallsOnScreen) return
+                spawnTimer += dt
+                val bouncyInterval = difficulty.spawnIntervalSeconds * 0.8f
+                while (spawnTimer >= bouncyInterval && ballsSpawned < levelConfig.ballCount) {
+                    if (balls.size >= difficulty.maxBallsOnScreen) break
+                    spawnTimer -= bouncyInterval; spawnBouncyBall()
+                }
+            }
+            LevelType.GROWING -> {
+                if (balls.size >= difficulty.maxBallsOnScreen) return
+                formationTimer += dt
+                while (formationIndex < formationSlots.size && formationTimer >= formationSlots[formationIndex].delaySeconds) {
+                    if (balls.size >= difficulty.maxBallsOnScreen) break
+                    spawnGrowingBall(); formationIndex++
+                }
+                if (formationIndex >= formationSlots.size && ballsSpawned < levelConfig.ballCount) {
+                    spawnTimer += dt
+                    if (spawnTimer >= difficulty.spawnIntervalSeconds) { spawnTimer -= difficulty.spawnIntervalSeconds; spawnGrowingBall() }
+                }
+            }
+            LevelType.ZIGZAG -> {
+                if (balls.size >= difficulty.maxBallsOnScreen) return
+                formationTimer += dt
+                while (formationIndex < formationSlots.size && formationTimer >= formationSlots[formationIndex].delaySeconds) {
+                    if (balls.size >= difficulty.maxBallsOnScreen) break
+                    spawnZigzagBall(); formationIndex++
+                }
+                if (formationIndex >= formationSlots.size && ballsSpawned < levelConfig.ballCount) {
+                    spawnTimer += dt
+                    if (spawnTimer >= difficulty.spawnIntervalSeconds) { spawnTimer -= difficulty.spawnIntervalSeconds; spawnZigzagBall() }
+                }
+            }
             LevelType.NORMAL -> {
                 if (balls.size >= difficulty.maxBallsOnScreen) return
                 formationTimer += dt
@@ -838,10 +1190,51 @@ class GameEngine(
         val groundY = cannonY + wheelRadius
         val freezeMultiplier = if (activePowerUp == PowerUpType.FREEZE) 0.3f else 1f
         val effectiveDt = dt * levelSpeedMultiplier * freezeMultiplier
+        val isBouncy = levelConfig.levelType == LevelType.BOUNCY_CHAOS
+        val isGrowing = levelConfig.levelType == LevelType.GROWING
+        val isZigzag = levelConfig.levelType == LevelType.ZIGZAG
+        val isMeteor = levelConfig.levelType == LevelType.METEOR_SHOWER
+        val isPinball = levelConfig.levelType == LevelType.PINBALL
+        val isGravityPulse = levelConfig.levelType == LevelType.GRAVITY_PULSE
+
+        // GRAVITY_PULSE: alternate between heavy (2x) and floaty (0.25x) every few seconds
+        val gravityMultiplier = if (isGravityPulse) {
+            gravityPulseTimer += dt
+            val phase = (gravityPulseTimer % gravityPulseCycle) / gravityPulseCycle
+            if (phase < 0.5f) 2.0f else 0.25f // heavy then floaty
+        } else 1f
+
+        val meteorsToExplode = mutableListOf<Ball>()
+
         for (ball in balls) {
-            ball.velocityY += GRAVITY * effectiveDt
+            // Boss Spawner block stays fixed at the top
+            if (ball.tetrisRow == -99) {
+                if (ball.hitFlash > 0f) ball.hitFlash -= dt * 5f
+                continue
+            }
+            val effectiveGravity = when {
+                isPinball -> GRAVITY * 0.15f // minimal gravity for pinball
+                else -> GRAVITY * gravityMultiplier
+            }
+            ball.velocityY += effectiveGravity * effectiveDt
             ball.x += ball.velocityX * effectiveDt
             ball.y += ball.velocityY * effectiveDt
+
+            // ZIGZAG: sinusoidal horizontal overlay
+            if (isZigzag) {
+                val zigzagAmplitude = 120f + levelConfig.levelNumber * 2f
+                val zigzagFrequency = 3f + levelConfig.levelNumber * 0.05f
+                ball.x += kotlin.math.sin((gameTime * zigzagFrequency + ball.id * 1.5f).toDouble()).toFloat() * zigzagAmplitude * effectiveDt
+            }
+
+            // GROWING: slowly increase radius over time
+            if (isGrowing && ball.blockWidth <= 0f) {
+                val growRate = 3f + levelConfig.levelNumber * 0.1f // px/sec
+                val maxRadius = 120f
+                if (ball.radius < maxRadius) {
+                    ball.radius = (ball.radius + growRate * effectiveDt).coerceAtMost(maxRadius)
+                }
+            }
 
             // Hit flash decay
             if (ball.hitFlash > 0f) ball.hitFlash -= dt * 5f
@@ -849,23 +1242,91 @@ class GameEngine(
             if (ball.x - ball.radius < 0f) {
                 ball.x = ball.radius
                 ball.velocityX = abs(ball.velocityX)
+                if (isPinball) ball.velocityX *= 1.05f // slight speedup on wall bounce
             }
             if (ball.x + ball.radius > screenWidth) {
                 ball.x = screenWidth - ball.radius
                 ball.velocityX = -abs(ball.velocityX)
+                if (isPinball) ball.velocityX *= 1.05f
             }
             if (ball.y - ball.radius < 0f) {
                 ball.y = ball.radius
-                ball.velocityY = abs(ball.velocityY) * 0.95f
+                ball.velocityY = abs(ball.velocityY) * (if (isPinball) 1.0f else 0.95f)
             }
             if (ball.y + ball.radius > groundY) {
-                ball.y = groundY - ball.radius
-                // Velocity needed to bounce to half screen height
-                val halfScreenHeight = (groundY - screenHeight * 0.5f).coerceAtLeast(100f)
-                val minBounceVel = sqrt(2f * GRAVITY * halfScreenHeight)
-                val reflected = abs(ball.velocityY) * 0.85f
-                ball.velocityY = -maxOf(reflected, minBounceVel)
-                ball.velocityX += rand(-30f, 30f)
+                if (isMeteor) {
+                    // METEOR: explode on ground instead of bouncing
+                    meteorsToExplode.add(ball)
+                } else {
+                    ball.y = groundY - ball.radius
+                    // Velocity needed to bounce to half screen height
+                    val halfScreenHeight = (groundY - screenHeight * 0.5f).coerceAtLeast(100f)
+                    val minBounceVel = sqrt(2f * GRAVITY * halfScreenHeight)
+                    val reflected = abs(ball.velocityY) * 0.85f
+                    when {
+                        isBouncy -> {
+                            // BOUNCY_CHAOS: bounce to 70-90% of screen height, random X bursts
+                            val bouncyHeight = (groundY - screenHeight * rand(0.1f, 0.3f)).coerceAtLeast(200f)
+                            val bouncyMinVel = sqrt(2f * GRAVITY * bouncyHeight)
+                            ball.velocityY = -maxOf(reflected * 1.1f, bouncyMinVel)
+                            ball.velocityX += rand(-150f, 150f)
+                        }
+                        isPinball -> {
+                            // PINBALL: high elasticity bounce, maintain speed
+                            ball.velocityY = -abs(ball.velocityY) * 0.95f
+                            ball.velocityX += rand(-50f, 50f)
+                        }
+                        else -> {
+                            ball.velocityY = -maxOf(reflected, minBounceVel)
+                            ball.velocityX += rand(-30f, 30f)
+                        }
+                    }
+                }
+            }
+        }
+
+        // METEOR_SHOWER: handle ground explosions — spawn tiny fragments
+        for (meteor in meteorsToExplode) {
+            balls.remove(meteor)
+            ballsDestroyed++
+            blastSoundPending++
+            score += meteor.maxHp
+            shakeIntensity = 10f
+            vibrationPending = 40
+            // Explosion effect
+            explosions.add(ExplosionEffect(meteor.x, meteor.y, meteor.radius * 3f))
+            // Fire particles for meteor impact
+            repeat(15) {
+                particles.add(Particle(
+                    x = meteor.x + rand(-meteor.radius, meteor.radius),
+                    y = groundY - rand(5f, 30f),
+                    velocityX = rand(-300f, 300f), velocityY = rand(-400f, -100f),
+                    radius = rand(3f, 8f),
+                    color = listOf(Color(0xFFFF6600), Color(0xFFFF4444), Color(0xFFFFAA00))[random.nextInt(3)],
+                    life = rand(0.4f, 0.9f), maxLife = 0.9f
+                ))
+            }
+            // Spawn 3-4 tiny fast fragments
+            val fragCount = 3 + random.nextInt(2)
+            repeat(fragCount) {
+                val fragRadius = rand(14f, 20f)
+                val fragHp = (meteor.hp * 0.2f).toInt().coerceAtLeast(1)
+                balls.add(Ball(
+                    id = nextBallId++,
+                    x = meteor.x + rand(-meteor.radius * 0.5f, meteor.radius * 0.5f),
+                    y = groundY - fragRadius - 5f,
+                    radius = fragRadius, hp = fragHp, maxHp = fragHp,
+                    velocityX = rand(-250f, 250f),
+                    velocityY = rand(-500f, -200f),
+                    color = Color(0xFFFF8800), sides = 6
+                ))
+            }
+            // Drop coins from meteor impact
+            repeat(rand(2f, 5f).toInt()) {
+                coins.add(Coin(
+                    x = meteor.x + rand(-30f, 30f), y = groundY - 20f,
+                    velocityX = rand(-100f, 100f), velocityY = rand(-300f, -80f)
+                ))
             }
         }
     }
@@ -1105,7 +1566,10 @@ class GameEngine(
                         // Split ball - cascading splits; SPLIT_FRENZY uses lower HP ratio
                         // since 3-way split creates exponentially more balls
                         // Tetris blocks don't split
-                        if (ball.blockWidth <= 0f && ball.radius > minSplitRadius * 1.5f) {
+                        // Cap total balls on screen to prevent lag from chain-splitting
+                        val maxTotalBalls = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 30 else 18
+                        val currentTotal = balls.size + newBalls.size - ballsToRemove.size
+                        if (ball.blockWidth <= 0f && ball.radius > minSplitRadius * 1.5f && currentTotal < maxTotalBalls) {
                             val newRadius = ball.radius * 0.75f
                             val hpRatio = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 0.3f else 0.5f
                             val newHp = (ball.maxHp * hpRatio).toInt().coerceAtLeast(1)
@@ -1421,6 +1885,20 @@ class GameEngine(
         if (levelConfig.levelType == LevelType.TETRIS_DROP) {
             // All rows spawned AND all blocks destroyed
             if (balls.isEmpty() && tetrisRowsSpawned >= levelConfig.ballCount) {
+                isLevelComplete = true
+            }
+        } else if (levelConfig.levelType == LevelType.BOSS_SPAWNER) {
+            // Boss spawner complete when the boss block (tetrisRow == -99) is destroyed
+            if (bossSpawnerActive && balls.none { it.tetrisRow == -99 }) {
+                bossSpawnerActive = false
+                balls.clear() // clear remaining spawned balls
+                isLevelComplete = true
+            }
+        } else if (levelConfig.levelType == LevelType.TITAN) {
+            // Titan level complete when no balls with radius >= 100 remain (titan killed)
+            // Remaining minions are cleaned up
+            if (ballsSpawned >= levelConfig.ballCount && balls.none { it.radius >= 100f }) {
+                balls.clear()
                 isLevelComplete = true
             }
         } else if (balls.isEmpty() && ballsSpawned >= levelConfig.ballCount) {
