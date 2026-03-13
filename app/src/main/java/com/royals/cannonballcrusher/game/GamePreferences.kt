@@ -67,7 +67,9 @@ class GamePreferences(context: Context) {
         return CannonUpgrades(
             dpsLevel = prefs.getInt("${key}_dps", 0),
             fireRateLevel = prefs.getInt("${key}_fire_rate", 0),
-            bulletStreamsLevel = prefs.getInt("${key}_streams", 0)
+            bulletStreamsLevel = prefs.getInt("${key}_streams", 0),
+            critChanceLevel = prefs.getInt("${key}_crit", 0),
+            bulletSpeedLevel = prefs.getInt("${key}_bullet_speed", 0)
         )
     }
 
@@ -77,6 +79,8 @@ class GamePreferences(context: Context) {
             .putInt("${key}_dps", upgrades.dpsLevel)
             .putInt("${key}_fire_rate", upgrades.fireRateLevel)
             .putInt("${key}_streams", upgrades.bulletStreamsLevel)
+            .putInt("${key}_crit", upgrades.critChanceLevel)
+            .putInt("${key}_bullet_speed", upgrades.bulletSpeedLevel)
             .apply()
     }
 

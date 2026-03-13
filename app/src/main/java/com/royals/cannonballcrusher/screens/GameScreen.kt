@@ -1482,6 +1482,60 @@ private fun createCannonBodyPath(
         lineTo(cx - midW, y2)
         close()
     }
+    CannonType.PLATINUM -> Path().apply {
+        // Chrome-finished wide octagonal shape
+        val bodyH = bodyBottom - bodyTop
+        val w1 = bodyW * 0.45f
+        val w2 = bodyW * 0.55f
+        moveTo(cx - w1, bodyBottom)
+        lineTo(cx + w1, bodyBottom)
+        lineTo(cx + w2, bodyBottom - bodyH * 0.3f)
+        lineTo(cx + w2, bodyBottom - bodyH * 0.7f)
+        lineTo(cx + topW * 0.45f, bodyTop)
+        lineTo(cx - topW * 0.45f, bodyTop)
+        lineTo(cx - w2, bodyBottom - bodyH * 0.7f)
+        lineTo(cx - w2, bodyBottom - bodyH * 0.3f)
+        close()
+    }
+    CannonType.OBSIDIAN -> Path().apply {
+        // Jagged dark crystal angular shape
+        val bodyH = bodyBottom - bodyTop
+        val midY = bodyBottom - bodyH * 0.5f
+        moveTo(cx - bodyW * 0.4f, bodyBottom)
+        lineTo(cx + bodyW * 0.38f, bodyBottom)
+        lineTo(cx + bodyW * 0.52f, midY + bodyH * 0.1f)
+        lineTo(cx + bodyW * 0.42f, midY)
+        lineTo(cx + bodyW * 0.48f, midY - bodyH * 0.15f)
+        lineTo(cx + topW * 0.4f, bodyTop)
+        lineTo(cx - topW * 0.38f, bodyTop)
+        lineTo(cx - bodyW * 0.46f, midY - bodyH * 0.15f)
+        lineTo(cx - bodyW * 0.4f, midY)
+        lineTo(cx - bodyW * 0.5f, midY + bodyH * 0.1f)
+        close()
+    }
+    CannonType.PHOENIX -> Path().apply {
+        // Flame-shaped upward curves
+        val midY = (bodyBottom + bodyTop) / 2f
+        val bodyH = bodyBottom - bodyTop
+        moveTo(cx - bodyW * 0.42f, bodyBottom)
+        cubicTo(cx - bodyW * 0.55f, midY + bodyH * 0.1f, cx - bodyW * 0.3f, midY, cx - topW * 0.5f, bodyTop)
+        lineTo(cx, bodyTop - bodyH * 0.08f) // flame tip extends above
+        lineTo(cx + topW * 0.5f, bodyTop)
+        cubicTo(cx + bodyW * 0.3f, midY, cx + bodyW * 0.55f, midY + bodyH * 0.1f, cx + bodyW * 0.42f, bodyBottom)
+        close()
+    }
+    CannonType.COSMIC -> Path().apply {
+        // Double-layered cosmic orb shape with bezier curves
+        val midY = (bodyBottom + bodyTop) / 2f
+        val bulge = bodyW * 0.58f
+        moveTo(cx - bodyW * 0.3f, bodyBottom)
+        cubicTo(cx - bulge, bodyBottom - 5f, cx - bulge, midY, cx - bodyW * 0.35f, midY - 5f)
+        cubicTo(cx - bulge * 0.8f, midY - 15f, cx - topW * 0.5f, bodyTop + 5f, cx - topW * 0.35f, bodyTop)
+        lineTo(cx + topW * 0.35f, bodyTop)
+        cubicTo(cx + topW * 0.5f, bodyTop + 5f, cx + bulge * 0.8f, midY - 15f, cx + bodyW * 0.35f, midY - 5f)
+        cubicTo(cx + bulge, midY, cx + bulge, bodyBottom - 5f, cx + bodyW * 0.3f, bodyBottom)
+        close()
+    }
 }
 
 /**
@@ -1536,6 +1590,39 @@ private fun DrawScope.drawCannonDecorations(
             // Horizontal center line
             val midY = (bodyBottom + bodyTop) / 2f
             drawLine(facetColor, Offset(cx - bodyW * 0.5f, midY), Offset(cx + bodyW * 0.5f, midY), strokeWidth = 1f)
+        }
+        CannonType.PLATINUM -> {
+            // Chrome horizontal lines
+            val lineColor = Color.White.copy(alpha = 0.2f)
+            val bodyH = bodyBottom - bodyTop
+            for (i in 1..3) {
+                val ly = bodyTop + bodyH * (i / 4f)
+                drawLine(lineColor, Offset(cx - bodyW * 0.4f, ly), Offset(cx + bodyW * 0.4f, ly), strokeWidth = 1.5f)
+            }
+        }
+        CannonType.OBSIDIAN -> {
+            // Purple crystal veins
+            val veinColor = Color(0x448844FF)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawLine(veinColor, Offset(cx - bodyW * 0.1f, bodyTop + 5f), Offset(cx - bodyW * 0.35f, midY), strokeWidth = 1.5f)
+            drawLine(veinColor, Offset(cx + bodyW * 0.15f, bodyTop + 5f), Offset(cx + bodyW * 0.3f, midY + 10f), strokeWidth = 1.5f)
+            drawLine(veinColor, Offset(cx, midY - 5f), Offset(cx - bodyW * 0.2f, bodyBottom - 10f), strokeWidth = 1.5f)
+        }
+        CannonType.PHOENIX -> {
+            // Inner flame glow
+            val flameColor = Color(0x33FFAB00)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawCircle(flameColor, bodyW * 0.25f, Offset(cx, midY))
+            drawCircle(Color(0x22FF6F00), bodyW * 0.15f, Offset(cx, midY - 5f))
+        }
+        CannonType.COSMIC -> {
+            // Star sparkles
+            val starColor = Color(0x557C4DFF)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawCircle(starColor, 3f, Offset(cx - bodyW * 0.2f, midY - 8f))
+            drawCircle(starColor, 2f, Offset(cx + bodyW * 0.15f, midY + 5f))
+            drawCircle(starColor, 2.5f, Offset(cx + bodyW * 0.25f, midY - 15f))
+            drawCircle(Color(0x337C4DFF), bodyW * 0.3f, Offset(cx, midY))
         }
         else -> { /* no extra decorations */ }
     }
@@ -1673,12 +1760,20 @@ private fun DrawScope.drawCannon(engine: GameEngine, phase: Float, cannonType: C
         CannonType.SAPPHIRE -> 1.4f   // longer barrel
         CannonType.RUBY -> 1.15f       // slightly wider
         CannonType.BRONZE -> 1.1f      // slightly wider
+        CannonType.PHOENIX -> 1.25f
+        CannonType.COSMIC -> 1.3f
+        CannonType.PLATINUM -> 1.15f
+        CannonType.OBSIDIAN -> 1.2f
         else -> 1.0f
     }
     val barrelWidthMult = when (cannonType) {
         CannonType.SAPPHIRE -> 0.8f    // narrower barrel
         CannonType.RUBY -> 1.2f        // wider barrel
         CannonType.BRONZE -> 1.15f     // wider barrel
+        CannonType.PHOENIX -> 1.1f
+        CannonType.COSMIC -> 0.85f
+        CannonType.PLATINUM -> 1.0f
+        CannonType.OBSIDIAN -> 1.15f
         else -> 1.0f
     }
 
@@ -1885,9 +1980,12 @@ private fun DrawScope.drawBullets(engine: GameEngine, theme: GameThemeColors) {
                 drawCircle(Color(0xFFFFAA44), GameEngine.BULLET_RADIUS * 0.5f, Offset(bullet.x, bullet.y))
             }
             else -> {
-                drawCircle(theme.bulletStdGlow, GameEngine.BULLET_RADIUS * 2.5f, Offset(bullet.x, bullet.y))
-                drawCircle(theme.bulletStdBody, GameEngine.BULLET_RADIUS, Offset(bullet.x, bullet.y))
-                drawCircle(theme.bulletStdCore, GameEngine.BULLET_RADIUS * 0.45f, Offset(bullet.x, bullet.y))
+                val glowColor = ct.glow.copy(alpha = 0.15f)
+                val bodyColor = ct.accent
+                val coreColor = Color.White
+                drawCircle(glowColor, GameEngine.BULLET_RADIUS * 2.5f, Offset(bullet.x, bullet.y))
+                drawCircle(bodyColor, GameEngine.BULLET_RADIUS, Offset(bullet.x, bullet.y))
+                drawCircle(coreColor, GameEngine.BULLET_RADIUS * 0.45f, Offset(bullet.x, bullet.y))
             }
         }
     }

@@ -229,7 +229,7 @@ private fun UpgradePanel(
             )
 
             // Total cannon level with progress bar
-            val totalLevel = upgrades.dpsLevel + upgrades.fireRateLevel + upgrades.bulletStreamsLevel
+            val totalLevel = upgrades.dpsLevel + upgrades.fireRateLevel + upgrades.bulletStreamsLevel + upgrades.critChanceLevel + upgrades.bulletSpeedLevel
             val maxTotalLevel = UpgradeCategory.entries.sumOf { it.maxLevel }
             val progress = totalLevel.toFloat() / maxTotalLevel
 
@@ -309,11 +309,15 @@ private fun UpgradePanel(
                     UpgradeCategory.DPS -> false
                     UpgradeCategory.FIRE_RATE -> upgrades.dpsLevel < UpgradeCategory.DPS.maxLevel
                     UpgradeCategory.BULLET_STREAMS -> upgrades.fireRateLevel < UpgradeCategory.FIRE_RATE.maxLevel
+                    UpgradeCategory.CRIT_CHANCE -> upgrades.bulletStreamsLevel < UpgradeCategory.BULLET_STREAMS.maxLevel
+                    UpgradeCategory.BULLET_SPEED -> upgrades.critChanceLevel < UpgradeCategory.CRIT_CHANCE.maxLevel
                 }
                 val prerequisite = when (category) {
                     UpgradeCategory.DPS -> ""
                     UpgradeCategory.FIRE_RATE -> "Max DAMAGE first"
                     UpgradeCategory.BULLET_STREAMS -> "Max FIRE RATE first"
+                    UpgradeCategory.CRIT_CHANCE -> "Max STREAMS first"
+                    UpgradeCategory.BULLET_SPEED -> "Max CRIT CHANCE first"
                 }
                 UpgradeRow(
                     category = category,
@@ -362,6 +366,8 @@ private fun UpgradeRow(
         UpgradeCategory.DPS -> "\uD83D\uDCA5"
         UpgradeCategory.FIRE_RATE -> "\u26A1"
         UpgradeCategory.BULLET_STREAMS -> "\uD83D\uDD2B"
+        UpgradeCategory.CRIT_CHANCE -> "\uD83C\uDFAF"
+        UpgradeCategory.BULLET_SPEED -> "\uD83D\uDE80"
     }
 
     val rowAlpha = if (isLocked) 0.4f else 1f
@@ -551,6 +557,20 @@ private fun CannonCard(
             )
         }
 
+        // Stat bars (only for unlocked)
+        if (isUnlocked && cannon != CannonType.CLASSIC) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                StatBar("DMG", cannon.damageBonus, 0.50f, Color(0xFFE74C3C))
+                StatBar("FIRE", cannon.fireRateBonus, 0.35f, Color(0xFF3498DB))
+                StatBar("COIN", cannon.coinBonus, 0.35f, Color(0xFFFFD700))
+            }
+        }
+
         Spacer(Modifier.height(4.dp))
 
         // Status
@@ -601,6 +621,31 @@ private fun CannonCard(
                 .height(3.dp)
                 .background(borderColor, RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
         )
+    }
+}
+
+@Composable
+private fun StatBar(label: String, value: Float, maxValue: Float, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier.width(28.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White.copy(alpha = 0.1f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction = (value / maxValue).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .background(color, RoundedCornerShape(2.dp))
+            )
+        }
     }
 }
 
@@ -680,12 +725,20 @@ private fun DrawScope.drawCannonPreview(cannon: CannonType, phase: Float, locked
         CannonType.SAPPHIRE -> 1.4f
         CannonType.RUBY -> 1.15f
         CannonType.BRONZE -> 1.1f
+        CannonType.PHOENIX -> 1.25f
+        CannonType.COSMIC -> 1.3f
+        CannonType.PLATINUM -> 1.15f
+        CannonType.OBSIDIAN -> 1.2f
         else -> 1.0f
     }
     val barrelWidthMult = when (cannon) {
         CannonType.SAPPHIRE -> 0.8f
         CannonType.RUBY -> 1.2f
         CannonType.BRONZE -> 1.15f
+        CannonType.PHOENIX -> 1.1f
+        CannonType.COSMIC -> 0.85f
+        CannonType.PLATINUM -> 1.0f
+        CannonType.OBSIDIAN -> 1.15f
         else -> 1.0f
     }
     val actBarrelH = barrelH * barrelMult
@@ -804,6 +857,60 @@ private fun createCannonBodyPathPreview(
         lineTo(cx - midW, y2)
         close()
     }
+    CannonType.PLATINUM -> Path().apply {
+        // Chrome-finished wide octagonal shape
+        val bodyH = bodyBottom - bodyTop
+        val w1 = bodyW * 0.45f
+        val w2 = bodyW * 0.55f
+        moveTo(cx - w1, bodyBottom)
+        lineTo(cx + w1, bodyBottom)
+        lineTo(cx + w2, bodyBottom - bodyH * 0.3f)
+        lineTo(cx + w2, bodyBottom - bodyH * 0.7f)
+        lineTo(cx + topW * 0.45f, bodyTop)
+        lineTo(cx - topW * 0.45f, bodyTop)
+        lineTo(cx - w2, bodyBottom - bodyH * 0.7f)
+        lineTo(cx - w2, bodyBottom - bodyH * 0.3f)
+        close()
+    }
+    CannonType.OBSIDIAN -> Path().apply {
+        // Jagged dark crystal angular shape
+        val bodyH = bodyBottom - bodyTop
+        val midY = bodyBottom - bodyH * 0.5f
+        moveTo(cx - bodyW * 0.4f, bodyBottom)
+        lineTo(cx + bodyW * 0.38f, bodyBottom)
+        lineTo(cx + bodyW * 0.52f, midY + bodyH * 0.1f)
+        lineTo(cx + bodyW * 0.42f, midY)
+        lineTo(cx + bodyW * 0.48f, midY - bodyH * 0.15f)
+        lineTo(cx + topW * 0.4f, bodyTop)
+        lineTo(cx - topW * 0.38f, bodyTop)
+        lineTo(cx - bodyW * 0.46f, midY - bodyH * 0.15f)
+        lineTo(cx - bodyW * 0.4f, midY)
+        lineTo(cx - bodyW * 0.5f, midY + bodyH * 0.1f)
+        close()
+    }
+    CannonType.PHOENIX -> Path().apply {
+        // Flame-shaped upward curves
+        val midY = (bodyBottom + bodyTop) / 2f
+        val bodyH = bodyBottom - bodyTop
+        moveTo(cx - bodyW * 0.42f, bodyBottom)
+        cubicTo(cx - bodyW * 0.55f, midY + bodyH * 0.1f, cx - bodyW * 0.3f, midY, cx - topW * 0.5f, bodyTop)
+        lineTo(cx, bodyTop - bodyH * 0.08f) // flame tip extends above
+        lineTo(cx + topW * 0.5f, bodyTop)
+        cubicTo(cx + bodyW * 0.3f, midY, cx + bodyW * 0.55f, midY + bodyH * 0.1f, cx + bodyW * 0.42f, bodyBottom)
+        close()
+    }
+    CannonType.COSMIC -> Path().apply {
+        // Double-layered cosmic orb shape with bezier curves
+        val midY = (bodyBottom + bodyTop) / 2f
+        val bulge = bodyW * 0.58f
+        moveTo(cx - bodyW * 0.3f, bodyBottom)
+        cubicTo(cx - bulge, bodyBottom - 5f, cx - bulge, midY, cx - bodyW * 0.35f, midY - 5f)
+        cubicTo(cx - bulge * 0.8f, midY - 15f, cx - topW * 0.5f, bodyTop + 5f, cx - topW * 0.35f, bodyTop)
+        lineTo(cx + topW * 0.35f, bodyTop)
+        cubicTo(cx + topW * 0.5f, bodyTop + 5f, cx + bulge * 0.8f, midY - 15f, cx + bodyW * 0.35f, midY - 5f)
+        cubicTo(cx + bulge, midY, cx + bulge, bodyBottom - 5f, cx + bodyW * 0.3f, bodyBottom)
+        close()
+    }
 }
 
 /** Draws per-cannon decorations in preview — mirrors drawCannonDecorations from GameScreen */
@@ -848,6 +955,39 @@ private fun DrawScope.drawCannonPreviewDecorations(
             drawLine(facetColor, Offset(cx, bodyTop), Offset(cx - bodyW * 0.45f, bodyBottom - bodyH * 0.3f), strokeWidth = 1f)
             val midY = (bodyBottom + bodyTop) / 2f
             drawLine(facetColor, Offset(cx - bodyW * 0.5f, midY), Offset(cx + bodyW * 0.5f, midY), strokeWidth = 1f)
+        }
+        CannonType.PLATINUM -> {
+            // Chrome horizontal lines
+            val lineColor = Color.White.copy(alpha = 0.2f)
+            val bodyH = bodyBottom - bodyTop
+            for (i in 1..3) {
+                val ly = bodyTop + bodyH * (i / 4f)
+                drawLine(lineColor, Offset(cx - bodyW * 0.4f, ly), Offset(cx + bodyW * 0.4f, ly), strokeWidth = 1.5f)
+            }
+        }
+        CannonType.OBSIDIAN -> {
+            // Purple crystal veins
+            val veinColor = Color(0x448844FF)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawLine(veinColor, Offset(cx - bodyW * 0.1f, bodyTop + 5f), Offset(cx - bodyW * 0.35f, midY), strokeWidth = 1.5f)
+            drawLine(veinColor, Offset(cx + bodyW * 0.15f, bodyTop + 5f), Offset(cx + bodyW * 0.3f, midY + 10f), strokeWidth = 1.5f)
+            drawLine(veinColor, Offset(cx, midY - 5f), Offset(cx - bodyW * 0.2f, bodyBottom - 10f), strokeWidth = 1.5f)
+        }
+        CannonType.PHOENIX -> {
+            // Inner flame glow
+            val flameColor = Color(0x33FFAB00)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawCircle(flameColor, bodyW * 0.25f, Offset(cx, midY))
+            drawCircle(Color(0x22FF6F00), bodyW * 0.15f, Offset(cx, midY - 5f))
+        }
+        CannonType.COSMIC -> {
+            // Star sparkles
+            val starColor = Color(0x557C4DFF)
+            val midY = (bodyBottom + bodyTop) / 2f
+            drawCircle(starColor, 3f, Offset(cx - bodyW * 0.2f, midY - 8f))
+            drawCircle(starColor, 2f, Offset(cx + bodyW * 0.15f, midY + 5f))
+            drawCircle(starColor, 2.5f, Offset(cx + bodyW * 0.25f, midY - 15f))
+            drawCircle(Color(0x337C4DFF), bodyW * 0.3f, Offset(cx, midY))
         }
         else -> { }
     }

@@ -25,7 +25,7 @@ class GameEngine(
         const val COIN_RADIUS = 9f
         const val POWERUP_RADIUS = 20f
         private const val POWERUP_DROP_CHANCE = 0.15f
-        private const val CRITICAL_HIT_CHANCE = 0.08f // 8% chance per bullet
+        private const val BASE_CRITICAL_HIT_CHANCE = 0.08f // 8% base chance per bullet
         const val COMBO_TIMEOUT = 2.5f
     }
 
@@ -99,6 +99,12 @@ class GameEngine(
     val bulletStreams: Int = cannonUpgrades.bulletStreams
     val damageMultiplier: Int = (cannonUpgrades.damageMultiplier * (1f + cannonType.damageBonus)).toInt().coerceAtLeast(1)
 
+    // Effective crit chance (upgrade + cannon bonus)
+    val effectiveCritChance: Float = cannonUpgrades.critChance + cannonType.critBonus
+
+    // Auto-revive for Phoenix cannon
+    var autoReviveAvailable: Boolean = cannonType.hasAutoRevive
+
     // Speed multiplier for SPEED_RUSH levels
     val levelSpeedMultiplier: Float = levelConfig.speedMultiplier
 
@@ -160,7 +166,17 @@ class GameEngine(
         Color(0xFFE74C3C), Color(0xFFE67E22), Color(0xFFF1C40F),
         Color(0xFF2ECC71), Color(0xFF1ABC9C), Color(0xFF3498DB),
         Color(0xFF9B59B6), Color(0xFFE91E63), Color(0xFF00BCD4),
-        Color(0xFFFF5722), Color(0xFFAB47BC), Color(0xFF26C6DA)
+        Color(0xFFFF5722), Color(0xFFAB47BC), Color(0xFF26C6DA),
+        Color(0xFF8D6E63), // brown
+        Color(0xFFA1887F), // light brown
+        Color(0xFF795548), // dark brown
+        Color(0xFFD4E157), // lime yellow
+        Color(0xFFFF7043), // deep orange
+        Color(0xFF5C6BC0), // indigo
+        Color(0xFF42A5F5), // light blue
+        Color(0xFFEC407A), // pink
+        Color(0xFF66BB6A), // green
+        Color(0xFFFFCA28)  // amber
     )
 
     init {
@@ -765,6 +781,24 @@ class GameEngine(
         val gameOverY = cannonY - cannonBaseHeight - 10f
         for (ball in balls) {
             if (ball.blockWidth > 0f && ball.y + ball.radius >= gameOverY) {
+                if (autoReviveAvailable) {
+                    autoReviveAvailable = false
+                    revive()
+                    // Phoenix fire burst effect
+                    repeat(25) {
+                        particles.add(Particle(
+                            x = cannonX + rand(-40f, 40f), y = cannonY + rand(-40f, 40f),
+                            velocityX = rand(-350f, 350f), velocityY = rand(-450f, -50f),
+                            radius = rand(4f, 12f), color = Color(0xFFFF6F00),
+                            life = rand(0.6f, 1.4f), maxLife = 1.4f
+                        ))
+                    }
+                    floatingTexts.add(FloatingText(
+                        cannonX, cannonY - 80f, "PHOENIX REVIVE!", Color(0xFFFF9100), fontSize = 36f
+                    ))
+                    return
+                }
+
                 isGameOver = true
                 shakeIntensity = 25f
                 vibrationPending = 200
@@ -903,8 +937,8 @@ class GameEngine(
                 maxOf(bulletStreams, 3) else bulletStreams
 
             if (streams == 1) {
-                val crit = Math.random() < CRITICAL_HIT_CHANCE
-                bullets.add(Bullet(cannonX, bulletY, isCritical = crit))
+                val crit = Math.random() < effectiveCritChance
+                bullets.add(Bullet(cannonX, bulletY, speed = BULLET_SPEED * cannonUpgrades.bulletSpeedMultiplier, isCritical = crit))
                 totalBulletsFired++
             } else {
                 val totalSpread = (streams - 1) * 16f
@@ -912,8 +946,8 @@ class GameEngine(
                 for (i in 0 until streams) {
                     val x = startX + i * (totalSpread / (streams - 1).coerceAtLeast(1))
                     val spreadAngle = (x - cannonX) * 3.5f
-                    val crit = Math.random() < CRITICAL_HIT_CHANCE
-                    bullets.add(Bullet(x, bulletY, velocityX = spreadAngle, isCritical = crit))
+                    val crit = Math.random() < effectiveCritChance
+                    bullets.add(Bullet(x, bulletY, speed = BULLET_SPEED * cannonUpgrades.bulletSpeedMultiplier, velocityX = spreadAngle, isCritical = crit))
                 }
                 totalBulletsFired += streams
             }
@@ -1764,6 +1798,24 @@ class GameEngine(
                             )
                         )
                     }
+                    continue
+                }
+
+                if (autoReviveAvailable) {
+                    autoReviveAvailable = false
+                    revive()
+                    // Phoenix fire burst effect
+                    repeat(25) {
+                        particles.add(Particle(
+                            x = cannonX + rand(-40f, 40f), y = cannonY + rand(-40f, 40f),
+                            velocityX = rand(-350f, 350f), velocityY = rand(-450f, -50f),
+                            radius = rand(4f, 12f), color = Color(0xFFFF6F00),
+                            life = rand(0.6f, 1.4f), maxLife = 1.4f
+                        ))
+                    }
+                    floatingTexts.add(FloatingText(
+                        cannonX, cannonY - 80f, "PHOENIX REVIVE!", Color(0xFFFF9100), fontSize = 36f
+                    ))
                     continue
                 }
 

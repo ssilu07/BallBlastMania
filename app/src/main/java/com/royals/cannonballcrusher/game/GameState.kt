@@ -28,7 +28,9 @@ enum class CannonType(
     val coinBonus: Float = 0f,
     val powerUpDurationBonus: Float = 0f,
     val hasPiercing: Boolean = false,
-    val hasExplosive: Boolean = false
+    val hasExplosive: Boolean = false,
+    val critBonus: Float = 0f,
+    val hasAutoRevive: Boolean = false
 ) {
     CLASSIC("Classic", 0, 0xFF5D6D7E, 0xFF85929E, 0xFF2D3748, 0xFFFFAA00,
         bonusDescription = "No bonus"),
@@ -55,7 +57,23 @@ enum class CannonType(
     DIAMOND("Diamond", 200, 0xFFD5D8DC, 0xFFF0F3F4, 0xFF95A5A6, 0xFFFFFFFF,
         bonusDescription = "+35% DMG, +25% Fire, Pierce+Explode",
         damageBonus = 0.35f, fireRateBonus = 0.25f, coinBonus = 0.30f, powerUpDurationBonus = 0.30f,
-        hasPiercing = true, hasExplosive = true);
+        hasPiercing = true, hasExplosive = true),
+    PLATINUM("Platinum", 250, 0xFFB8C5D4, 0xFFD5DEE8, 0xFF7A8FA0, 0xFFE8F0FF,
+        bonusDescription = "+35% DMG, +28% Fire, +25% Coins, Pierce",
+        damageBonus = 0.35f, fireRateBonus = 0.28f, coinBonus = 0.25f, powerUpDurationBonus = 0.30f,
+        hasPiercing = true),
+    OBSIDIAN("Obsidian", 300, 0xFF2C2C2C, 0xFF444444, 0xFF111111, 0xFF8844FF,
+        bonusDescription = "+40% DMG, +25% Fire, Explosive, +15% Crit",
+        damageBonus = 0.40f, fireRateBonus = 0.25f, coinBonus = 0.20f, powerUpDurationBonus = 0.15f,
+        hasExplosive = true, critBonus = 0.15f),
+    PHOENIX("Phoenix", 400, 0xFFFF6F00, 0xFFFF9100, 0xFFBF360C, 0xFFFFAB00,
+        bonusDescription = "+40% DMG, +30% Fire, +30% Coins, Auto-Revive",
+        damageBonus = 0.40f, fireRateBonus = 0.30f, coinBonus = 0.30f, powerUpDurationBonus = 0.35f,
+        hasAutoRevive = true),
+    COSMIC("Cosmic", 500, 0xFF1A237E, 0xFF3F51B5, 0xFF0D1442, 0xFF7C4DFF,
+        bonusDescription = "+50% DMG, +35% Fire, Pierce+Explode, +20% Crit",
+        damageBonus = 0.50f, fireRateBonus = 0.35f, coinBonus = 0.35f, powerUpDurationBonus = 0.40f,
+        hasPiercing = true, hasExplosive = true, critBonus = 0.20f);
 
     val primary: Color get() = Color(primaryHex)
     val accent: Color get() = Color(accentHex)
@@ -208,40 +226,56 @@ data class GameStats(
 enum class UpgradeCategory(val displayName: String, val maxLevel: Int) {
     DPS("DAMAGE", 10),
     FIRE_RATE("FIRE RATE", 10),
-    BULLET_STREAMS("STREAMS", 5)
+    BULLET_STREAMS("STREAMS", 5),
+    CRIT_CHANCE("CRIT CHANCE", 8),
+    BULLET_SPEED("BULLET SPEED", 8)
 }
 
 data class CannonUpgrades(
     val dpsLevel: Int = 0,
     val fireRateLevel: Int = 0,
-    val bulletStreamsLevel: Int = 0
+    val bulletStreamsLevel: Int = 0,
+    val critChanceLevel: Int = 0,
+    val bulletSpeedLevel: Int = 0
 ) {
     val damageMultiplier: Float get() = 1.0f + dpsLevel * 0.5f
     val fireInterval: Float get() = (0.18f - fireRateLevel * 0.012f).coerceAtLeast(0.05f)
     val bulletStreams: Int get() = 1 + bulletStreamsLevel
+    val critChance: Float get() = 0.08f + critChanceLevel * 0.02f  // 8% to 24%
+    val bulletSpeedMultiplier: Float get() = 1.0f + bulletSpeedLevel * 0.08f  // 1.0x to 1.64x
 
     fun getLevelFor(category: UpgradeCategory): Int = when (category) {
         UpgradeCategory.DPS -> dpsLevel
         UpgradeCategory.FIRE_RATE -> fireRateLevel
         UpgradeCategory.BULLET_STREAMS -> bulletStreamsLevel
+        UpgradeCategory.CRIT_CHANCE -> critChanceLevel
+        UpgradeCategory.BULLET_SPEED -> bulletSpeedLevel
     }
 
     fun withUpgrade(category: UpgradeCategory): CannonUpgrades = when (category) {
         UpgradeCategory.DPS -> copy(dpsLevel = (dpsLevel + 1).coerceAtMost(category.maxLevel))
         UpgradeCategory.FIRE_RATE -> copy(fireRateLevel = (fireRateLevel + 1).coerceAtMost(category.maxLevel))
         UpgradeCategory.BULLET_STREAMS -> copy(bulletStreamsLevel = (bulletStreamsLevel + 1).coerceAtMost(category.maxLevel))
+        UpgradeCategory.CRIT_CHANCE -> copy(critChanceLevel = (critChanceLevel + 1).coerceAtMost(category.maxLevel))
+        UpgradeCategory.BULLET_SPEED -> copy(bulletSpeedLevel = (bulletSpeedLevel + 1).coerceAtMost(category.maxLevel))
     }
 
     fun getStatText(category: UpgradeCategory): String = when (category) {
         UpgradeCategory.DPS -> "x${"%.1f".format(damageMultiplier)}"
         UpgradeCategory.FIRE_RATE -> "${"%.1f".format(1f / fireInterval)} shots/s"
         UpgradeCategory.BULLET_STREAMS -> "$bulletStreams"
+        UpgradeCategory.CRIT_CHANCE -> "${(critChance * 100).toInt()}%"
+        UpgradeCategory.BULLET_SPEED -> "x${"%.2f".format(bulletSpeedMultiplier)}"
     }
 
     companion object {
-        private val dpsCosts = listOf(50, 120, 250, 500, 900, 1500, 2500, 4000, 6500, 9000)
-        private val fireRateCosts = listOf(80, 180, 350, 700, 1200, 2000, 3500, 5500, 8000, 11000)
-        private val streamsCosts = listOf(200, 800, 2500, 6000, 12000)
+        // Costs scaled to coin economy: ~15-40 coins/level early, ~60-150 late
+        // Each step ~1.4x-1.7x growth for smooth progression
+        private val dpsCosts = listOf(15, 30, 55, 90, 140, 200, 280, 400, 550, 750)
+        private val fireRateCosts = listOf(20, 40, 70, 110, 170, 250, 350, 480, 650, 850)
+        private val streamsCosts = listOf(50, 130, 280, 500, 850)
+        private val critChanceCosts = listOf(60, 120, 200, 300, 430, 600, 800, 1100)
+        private val bulletSpeedCosts = listOf(80, 150, 250, 380, 530, 720, 950, 1250)
 
         fun getCost(category: UpgradeCategory, currentLevel: Int): Int? {
             if (currentLevel >= category.maxLevel) return null
@@ -249,6 +283,8 @@ data class CannonUpgrades(
                 UpgradeCategory.DPS -> dpsCosts.getOrNull(currentLevel)
                 UpgradeCategory.FIRE_RATE -> fireRateCosts.getOrNull(currentLevel)
                 UpgradeCategory.BULLET_STREAMS -> streamsCosts.getOrNull(currentLevel)
+                UpgradeCategory.CRIT_CHANCE -> critChanceCosts.getOrNull(currentLevel)
+                UpgradeCategory.BULLET_SPEED -> bulletSpeedCosts.getOrNull(currentLevel)
             }
         }
     }
