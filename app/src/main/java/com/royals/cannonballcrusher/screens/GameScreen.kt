@@ -2041,7 +2041,7 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
     val cy = ball.y
     val halfW = ball.blockWidth / 2f
     val halfH = ball.radius
-    val cr = if (ball.tetrisRow == -99) 14f else 6f
+    val cr = if (ball.tetrisRow == -99) 14f else 12f
 
     // Boss Spawner: pulsing red glow aura
     if (ball.tetrisRow == -99) {
@@ -2056,40 +2056,40 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
 
     val baseColor = ball.color.applyTint(theme.ballTint, theme.ballTintStrength)
     val darkColor = Color(
-        red = (baseColor.red * 0.4f).coerceIn(0f, 1f),
-        green = (baseColor.green * 0.4f).coerceIn(0f, 1f),
-        blue = (baseColor.blue * 0.4f).coerceIn(0f, 1f)
+        red = (baseColor.red * 0.35f).coerceIn(0f, 1f),
+        green = (baseColor.green * 0.35f).coerceIn(0f, 1f),
+        blue = (baseColor.blue * 0.35f).coerceIn(0f, 1f)
     )
     val lightColor = Color(
-        red = (baseColor.red * 1.3f).coerceAtMost(1f),
-        green = (baseColor.green * 1.3f).coerceAtMost(1f),
-        blue = (baseColor.blue * 1.3f).coerceAtMost(1f)
+        red = (baseColor.red * 1.4f).coerceAtMost(1f),
+        green = (baseColor.green * 1.4f).coerceAtMost(1f),
+        blue = (baseColor.blue * 1.4f).coerceAtMost(1f)
     )
 
     val left = cx - halfW
     val top = cy - halfH
     val blockSize = Size(ball.blockWidth, halfH * 2f)
 
-    // 1. Drop shadow
+    // 1. Drop shadow (deeper)
     drawRoundRect(
-        color = Color(0x28000000),
+        color = Color(0x40000000),
+        topLeft = Offset(left + 3f, top + 5f),
+        size = blockSize,
+        cornerRadius = CornerRadius(cr)
+    )
+
+    // 2. 3D depth (bottom + right edge)
+    drawRoundRect(
+        color = darkColor,
         topLeft = Offset(left + 2f, top + 4f),
         size = blockSize,
         cornerRadius = CornerRadius(cr)
     )
 
-    // 2. 3D depth (bottom edge)
-    drawRoundRect(
-        color = darkColor,
-        topLeft = Offset(left, top + 4f),
-        size = blockSize,
-        cornerRadius = CornerRadius(cr)
-    )
-
-    // 3. Main face gradient
+    // 3. Main face gradient (bolder, more 3D)
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(lightColor, baseColor, baseColor, darkColor.copy(alpha = 0.6f)),
+            colors = listOf(lightColor, baseColor, baseColor, darkColor.copy(alpha = 0.5f)),
             startY = top,
             endY = top + halfH * 2f
         ),
@@ -2098,37 +2098,28 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
         cornerRadius = CornerRadius(cr)
     )
 
-    // 4. Top highlight bevel
+    // 4. Top highlight (wider, glossy)
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.15f),
-        topLeft = Offset(left + 3f, top + 2f),
-        size = Size(ball.blockWidth - 6f, halfH * 0.6f),
-        cornerRadius = CornerRadius(cr - 1f)
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0f)),
+            startY = top,
+            endY = top + halfH * 0.9f
+        ),
+        topLeft = Offset(left + 4f, top + 3f),
+        size = Size(ball.blockWidth - 8f, halfH * 0.8f),
+        cornerRadius = CornerRadius(cr - 2f)
     )
 
-    // 5. Grid lines (Tetris-style internal dividers)
-    val gridStep = halfH * 2f
-    var gridX = left + gridStep
-    while (gridX < left + ball.blockWidth - 2f) {
-        drawLine(
-            color = darkColor.copy(alpha = 0.3f),
-            start = Offset(gridX, top + 2f),
-            end = Offset(gridX, top + halfH * 2f - 2f),
-            strokeWidth = 1.5f
-        )
-        gridX += gridStep
-    }
-
-    // 6. Outline
+    // 5. Bold outline
     drawRoundRect(
-        color = darkColor.copy(alpha = 0.5f),
+        color = darkColor.copy(alpha = 0.7f),
         topLeft = Offset(left - 1f, top - 1f),
         size = Size(ball.blockWidth + 2f, halfH * 2f + 2f),
         cornerRadius = CornerRadius(cr + 1f),
-        style = Stroke(width = 2f)
+        style = Stroke(width = 2.5f)
     )
 
-    // 7. Hit flash
+    // 6. Hit flash
     if (ball.hitFlash > 0f) {
         drawRoundRect(
             color = Color.White.copy(alpha = ball.hitFlash.coerceIn(0f, 0.55f)),
@@ -2138,9 +2129,8 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
         )
     }
 
-    // 8. HP text (or "BOSS" label for boss spawner)
+    // 7. HP text (or "BOSS" label for boss spawner)
     if (ball.tetrisRow == -99) {
-        // Boss Spawner: show "BOSS" label + HP below
         val bossLabelSize = halfH * 0.65f
         textPaint.textSize = bossLabelSize
         textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -2149,18 +2139,20 @@ private fun DrawScope.drawTetrisBlock(ball: Ball, textPaint: Paint, theme: GameT
         drawContext.canvas.nativeCanvas.drawText("BOSS", cx + 2.5f, cy - halfH * 0.05f + 3f, textPaint)
         textPaint.color = android.graphics.Color.WHITE
         drawContext.canvas.nativeCanvas.drawText("BOSS", cx, cy - halfH * 0.05f, textPaint)
-        // HP below BOSS text
         val hpSize = halfH * 0.45f
         textPaint.textSize = hpSize
         textPaint.letterSpacing = 0f
         textPaint.color = android.graphics.Color.argb(180, 255, 200, 200)
         drawContext.canvas.nativeCanvas.drawText("HP: ${ball.hp}", cx, cy + halfH * 0.55f, textPaint)
     } else {
-        val fontSize = halfH * 0.7f
+        // Bold HP number with shadow
+        val fontSize = (halfH * 0.75f).coerceIn(16f, 36f)
         textPaint.textSize = fontSize
         textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        textPaint.color = android.graphics.Color.argb(150, 0, 0, 0)
-        drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx + 2.5f, cy + fontSize * 0.35f + 3f, textPaint)
+        // Shadow
+        textPaint.color = android.graphics.Color.argb(180, 0, 0, 0)
+        drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx + 2f, cy + fontSize * 0.35f + 2f, textPaint)
+        // White text
         textPaint.color = android.graphics.Color.WHITE
         drawContext.canvas.nativeCanvas.drawText("${ball.hp}", cx, cy + fontSize * 0.35f, textPaint)
     }

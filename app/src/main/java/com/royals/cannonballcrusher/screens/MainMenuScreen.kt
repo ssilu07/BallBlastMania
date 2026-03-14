@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royals.cannonballcrusher.BuildConfig
 import com.royals.cannonballcrusher.ads.BannerAd
 import com.royals.cannonballcrusher.game.GamePreferences
 import com.royals.cannonballcrusher.ui.theme.LocalGameTheme
@@ -149,10 +150,10 @@ fun MainMenuScreen(
                 Text(
                     text = "C R U S H E R",
                     style = TextStyle(
-                        fontSize = 28.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFF6B35).copy(alpha = glowAlpha),
-                        letterSpacing = 14.sp,
+                        letterSpacing = 8.sp,
                         shadow = Shadow(
                             color = Color(0xFFFF6B35).copy(alpha = glowAlpha * 0.5f),
                             offset = Offset(0f, 2f),
@@ -205,6 +206,19 @@ fun MainMenuScreen(
                 offsetY = ((1f - enterAnim.value) * 145).dp,
                 onClick = onSettingsClick
             )
+
+            // Levels button - debug only
+            if (BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(14.dp))
+
+                MenuButton(
+                    text = "LEVELS",
+                    gradient = listOf(Color(0xFF8E44AD), Color(0xFF9B59B6)),
+                    textColor = Color.White,
+                    offsetY = ((1f - enterAnim.value) * 160).dp,
+                    onClick = onLevelsClick
+                )
+            }
 
             Spacer(modifier = Modifier.weight(1.2f))
 

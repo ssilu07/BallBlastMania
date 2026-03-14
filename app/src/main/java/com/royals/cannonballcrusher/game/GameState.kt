@@ -131,7 +131,7 @@ data class Coin(
     var velocityX: Float = 0f,
     var velocityY: Float = -200f,
     val value: Int = 1,
-    var life: Float = 15f,
+    var life: Float = 8f,
     var onGround: Boolean = false
 )
 
@@ -723,10 +723,10 @@ object Levels {
     //  BOSS_SPAWNER — rectangle boss at top spawns balls
     // ════════════════════════════════════════
     private fun createBossSpawnerConfig(n: Int): LevelConfig {
-        val bossHp = when { n <= 10 -> 40 + n * 4; n <= 20 -> 50 + n * 6; else -> 60 + n * 8 }
+        val bossHp = when { n <= 10 -> 80 + n * 8; n <= 20 -> 100 + n * 10; else -> 120 + n * 12 }
         return LevelConfig(
             levelNumber = n, ballCount = 1, baseHp = bossHp,
-            ballSpeed = 40f + n * 2f,
+            ballSpeed = 60f + n * 3f,
             ballRadiusMin = 50f, ballRadiusMax = 50f,
             formationType = FormationType.RANDOM,
             levelType = LevelType.BOSS_SPAWNER, isBoss = true

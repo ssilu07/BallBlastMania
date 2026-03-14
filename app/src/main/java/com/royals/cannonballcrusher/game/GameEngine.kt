@@ -146,13 +146,12 @@ class GameEngine(
         Color(0xFFFF9800), Color(0xFF9C27B0), Color(0xFF00BCD4),
         Color(0xFFFF5722), Color(0xFFCDDC39)
     )
-    private val TETRIS_BLOCK_HEIGHT = 60f
-    private val TETRIS_BLOCK_GAP = 4f
+    private val TETRIS_BLOCK_GAP = 6f
 
     // Boss Spawner state - rectangle boss at top that spawns balls
     private var bossSpawnerActive = false
     private var bossSpawnTimer = 0f
-    private val bossSpawnInterval = 2.5f // seconds between ball spawns
+    private val bossSpawnInterval = 1.5f // seconds between ball spawns
 
     // Titan state - spawns minions periodically
     private var titanMinionTimer = 0f
@@ -494,17 +493,17 @@ class GameEngine(
     }
 
     private fun spawnBossSpawnerBlock() {
-        val bossWidth = screenWidth * 0.6f
-        val bossHeight = 50f // half-height stored in radius
+        val bossSize = screenWidth * 0.35f // square-ish block
+        val bossHalfHeight = bossSize / 2f
         val hp = (levelConfig.baseHp * difficulty.hpMultiplier).toInt().coerceAtLeast(10)
         balls.add(Ball(
             id = nextBallId++,
-            x = screenWidth / 2f, y = bossHeight + 30f, // positioned near top
-            radius = bossHeight, hp = hp, maxHp = hp,
+            x = screenWidth / 2f, y = screenHeight * 0.18f + bossHalfHeight, // well below HUD
+            radius = bossHalfHeight, hp = hp, maxHp = hp,
             velocityX = 0f, velocityY = 0f,
             color = Color(0xFFB71C1C), // dark red
             sides = 4,
-            blockWidth = bossWidth,
+            blockWidth = bossSize,
             tetrisRow = -99 // special marker for boss spawner
         ))
         ballsSpawned++
@@ -724,46 +723,68 @@ class GameEngine(
         if (tetrisRowsSpawned >= levelConfig.ballCount) return
 
         val rowIndex = tetrisRowsSpawned
-        val rowColor = tetrisBlockColors[rowIndex % tetrisBlockColors.size]
-        val halfHeight = TETRIS_BLOCK_HEIGHT / 2f
-        val y = -TETRIS_BLOCK_HEIGHT
-        val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.8f, 1.2f)).toInt().coerceAtLeast(1)
-
-        // Fill screen width with 3-6 blocks of varying widths
-        val margin = 8f
+        val margin = 10f
         val availableWidth = screenWidth - margin * 2
-        val blockCount = 3 + random.nextInt(4) // 3 to 6
-        val totalGaps = (blockCount - 1) * TETRIS_BLOCK_GAP
-        val totalBlockWidth = availableWidth - totalGaps
 
-        // Random widths that sum to totalBlockWidth
-        val weights = List(blockCount) { 1f + random.nextFloat() * 2f }
+        // Each row: 3-6 blocks with random widths, heights, positions, and gaps
+        val blockCount = 3 + random.nextInt(4) // 3 to 6
+
+        // Decide row pattern: full-width, left-heavy, right-heavy, or scattered
+        val pattern = random.nextInt(4)
+
+        // Random block sizes (width and height vary independently)
+        data class BlockSpec(val width: Float, val height: Float, val x: Float, val color: Color, val hp: Int)
+        val blocks = mutableListOf<BlockSpec>()
+
+        // Calculate block widths with natural gaps
+        val coverageRatio = rand(0.65f, 0.9f) // don't fill entire width
+        val totalBlockWidth = availableWidth * coverageRatio
+        val weights = List(blockCount) { 0.5f + random.nextFloat() * 2f }
         val weightSum = weights.sum()
 
-        var currentX = margin
-        for (i in 0 until blockCount) {
-            val bw = totalBlockWidth * (weights[i] / weightSum)
-            val blockCenterX = currentX + bw / 2f
+        // Starting offset based on pattern
+        val startOffset = when (pattern) {
+            0 -> margin + (availableWidth - totalBlockWidth - (blockCount - 1) * TETRIS_BLOCK_GAP) / 2f // centered
+            1 -> margin // left-aligned
+            2 -> margin + availableWidth - totalBlockWidth - (blockCount - 1) * TETRIS_BLOCK_GAP // right-aligned
+            else -> margin + rand(0f, availableWidth - totalBlockWidth - (blockCount - 1) * TETRIS_BLOCK_GAP) // random offset
+        }
 
+        var currentX = startOffset.coerceAtLeast(margin)
+        val maxBlockHeight = 90f
+
+        for (i in 0 until blockCount) {
+            val bw = (totalBlockWidth * (weights[i] / weightSum)).coerceIn(50f, availableWidth * 0.45f)
+            val bh = rand(50f, maxBlockHeight) // varied heights per block
+            val hp = (levelConfig.baseHp * difficulty.hpMultiplier * rand(0.7f, 1.3f)).toInt().coerceAtLeast(1)
+            val color = tetrisBlockColors[random.nextInt(tetrisBlockColors.size)]
+
+            // Random small gap between blocks (sometimes bigger for holes)
+            val extraGap = if (random.nextFloat() < 0.25f) rand(20f, 50f) else 0f
+
+            if (currentX + bw <= screenWidth - margin + 5f) {
+                blocks.add(BlockSpec(bw, bh, currentX + bw / 2f, color, hp))
+            }
+            currentX += bw + TETRIS_BLOCK_GAP + extraGap
+        }
+
+        // Spawn the blocks
+        for (spec in blocks) {
+            val halfHeight = spec.height / 2f
             balls.add(
                 Ball(
                     id = nextBallId++,
-                    x = blockCenterX, y = y,
+                    x = spec.x, y = -spec.height,
                     radius = halfHeight,
-                    hp = hp, maxHp = hp,
+                    hp = spec.hp, maxHp = spec.hp,
                     velocityX = 0f, velocityY = 0f,
-                    color = Color(
-                        red = (rowColor.red + rand(-0.05f, 0.05f)).coerceIn(0f, 1f),
-                        green = (rowColor.green + rand(-0.05f, 0.05f)).coerceIn(0f, 1f),
-                        blue = (rowColor.blue + rand(-0.05f, 0.05f)).coerceIn(0f, 1f)
-                    ),
+                    color = spec.color,
                     sides = 4,
-                    blockWidth = bw,
+                    blockWidth = spec.width,
                     tetrisRow = rowIndex
                 )
             )
             ballsSpawned++
-            currentX += bw + TETRIS_BLOCK_GAP
         }
         tetrisRowsSpawned++
     }
@@ -961,7 +982,7 @@ class GameEngine(
         if (levelConfig.levelType == LevelType.TETRIS_DROP) {
             if (tetrisRowsSpawned >= levelConfig.ballCount) return
             tetrisRowSpawnTimer += dt
-            val rowInterval = (TETRIS_BLOCK_HEIGHT + 80f) / tetrisDescentSpeed
+            val rowInterval = (90f + 80f) / tetrisDescentSpeed // max block height + gap
             if (tetrisRowSpawnTimer >= rowInterval) {
                 tetrisRowSpawnTimer -= rowInterval
                 spawnTetrisRow()
@@ -1049,7 +1070,9 @@ class GameEngine(
                     bossSpawnTimer += dt
                     if (bossSpawnTimer >= bossSpawnInterval && balls.size < 10) {
                         bossSpawnTimer -= bossSpawnInterval
-                        spawnBossSpawnerBall()
+                        // Spawn 2-3 balls at once
+                        val count = if (random.nextFloat() < 0.4f) 3 else 2
+                        repeat(count) { spawnBossSpawnerBall() }
                     }
                 }
             }
@@ -1206,6 +1229,10 @@ class GameEngine(
             b.y -= b.speed * dt
             if (b.y < -20f || b.x < -20f || b.x > screenWidth + 20f) iter.remove()
         }
+        // Cap bullets to prevent buildup when fire rate is very high
+        if (bullets.size > 80) {
+            bullets.subList(0, bullets.size - 80).clear()
+        }
     }
 
     private fun updateBalls(dt: Float) {
@@ -1288,8 +1315,8 @@ class GameEngine(
                 ball.velocityY = abs(ball.velocityY) * (if (isPinball) 1.0f else 0.95f)
             }
             if (ball.y + ball.radius > groundY) {
-                if (isMeteor) {
-                    // METEOR: explode on ground instead of bouncing
+                if (isMeteor && ball.radius >= 25f) {
+                    // METEOR: only large meteors explode on ground, fragments bounce normally
                     meteorsToExplode.add(ball)
                 } else {
                     ball.y = groundY - ball.radius
@@ -1330,7 +1357,7 @@ class GameEngine(
             // Explosion effect
             explosions.add(ExplosionEffect(meteor.x, meteor.y, meteor.radius * 3f))
             // Fire particles for meteor impact
-            repeat(15) {
+            repeat(8) {
                 particles.add(Particle(
                     x = meteor.x + rand(-meteor.radius, meteor.radius),
                     y = groundY - rand(5f, 30f),
@@ -1340,18 +1367,18 @@ class GameEngine(
                     life = rand(0.4f, 0.9f), maxLife = 0.9f
                 ))
             }
-            // Spawn 3-4 tiny fast fragments
-            val fragCount = 3 + random.nextInt(2)
+            // Spawn 2-3 tiny fragments that bounce upward (cap at 12 total balls)
+            val fragCount = if (balls.size < 12) 2 + random.nextInt(2) else 0
             repeat(fragCount) {
-                val fragRadius = rand(14f, 20f)
-                val fragHp = (meteor.hp * 0.2f).toInt().coerceAtLeast(1)
+                val fragRadius = rand(14f, 22f)
+                val fragHp = (meteor.hp * 0.15f).toInt().coerceAtLeast(1)
                 balls.add(Ball(
                     id = nextBallId++,
                     x = meteor.x + rand(-meteor.radius * 0.5f, meteor.radius * 0.5f),
-                    y = groundY - fragRadius - 5f,
+                    y = groundY - fragRadius - 20f,
                     radius = fragRadius, hp = fragHp, maxHp = fragHp,
-                    velocityX = rand(-250f, 250f),
-                    velocityY = rand(-500f, -200f),
+                    velocityX = rand(-200f, 200f),
+                    velocityY = rand(-700f, -400f), // strong bounce upward
                     color = Color(0xFFFF8800), sides = 6
                 ))
             }
@@ -1410,7 +1437,7 @@ class GameEngine(
                         ball.armorHp -= absorbed
                         dmg -= absorbed
                         // Steel particles on armor hit
-                        repeat(6) {
+                        repeat(3) {
                             particles.add(
                                 Particle(
                                     x = bullet.x, y = bullet.y,
@@ -1424,7 +1451,7 @@ class GameEngine(
                         }
                         if (ball.armorHp <= 0) {
                             // Armor break burst
-                            repeat(12) {
+                            repeat(6) {
                                 particles.add(
                                     Particle(
                                         x = ball.x + rand(-ball.radius, ball.radius),
@@ -1443,8 +1470,8 @@ class GameEngine(
                     ball.hitFlash = 1f
                     score++
 
-                    // Hit sparks
-                    val sparkCount = if (bullet.isCritical) 10 else 4
+                    // Hit sparks (reduced count for performance)
+                    val sparkCount = if (bullet.isCritical) 5 else 2
                     repeat(sparkCount) {
                         particles.add(
                             Particle(
@@ -1523,7 +1550,7 @@ class GameEngine(
                                 }
                             }
                             // Orange AOE particles
-                            repeat(10) {
+                            repeat(5) {
                                 particles.add(
                                     Particle(
                                         x = ball.x + rand(-splashRadius * 0.5f, splashRadius * 0.5f),
@@ -1538,8 +1565,8 @@ class GameEngine(
                             }
                         }
 
-                        // Explosion particles
-                        val particleCount = (12 + ball.radius * 0.2f).toInt()
+                        // Explosion particles (capped for performance)
+                        val particleCount = (8 + ball.radius * 0.1f).toInt().coerceAtMost(14)
                         repeat(particleCount) {
                             particles.add(
                                 Particle(
@@ -1555,7 +1582,7 @@ class GameEngine(
                             )
                         }
                         // White flash particles
-                        repeat(5) {
+                        repeat(3) {
                             particles.add(
                                 Particle(
                                     x = ball.x, y = ball.y,
@@ -1900,6 +1927,12 @@ class GameEngine(
                 iter.remove()
             }
         }
+        // Cap coins to prevent lag
+        if (coins.size > 60) {
+            // Auto-collect oldest coins
+            val excess = coins.size - 60
+            repeat(excess) { coinsCollected += coins[0].value; coins.removeAt(0) }
+        }
     }
 
     private fun updateParticles(dt: Float) {
@@ -1912,6 +1945,10 @@ class GameEngine(
             p.life -= dt
             if (p.life <= 0f) iter.remove()
         }
+        // Cap particles to prevent lag
+        if (particles.size > 150) {
+            particles.subList(0, particles.size - 150).clear()
+        }
     }
 
     private fun updateFloatingTexts(dt: Float) {
@@ -1921,6 +1958,10 @@ class GameEngine(
             ft.y += ft.velocityY * dt
             ft.life -= dt
             if (ft.life <= 0f) iter.remove()
+        }
+        // Cap floating texts
+        if (floatingTexts.size > 15) {
+            floatingTexts.subList(0, floatingTexts.size - 15).clear()
         }
     }
 
@@ -1934,26 +1975,30 @@ class GameEngine(
     }
 
     private fun checkLevelComplete() {
+        var complete = false
         if (levelConfig.levelType == LevelType.TETRIS_DROP) {
-            // All rows spawned AND all blocks destroyed
-            if (balls.isEmpty() && tetrisRowsSpawned >= levelConfig.ballCount) {
-                isLevelComplete = true
-            }
+            if (balls.isEmpty() && tetrisRowsSpawned >= levelConfig.ballCount) complete = true
         } else if (levelConfig.levelType == LevelType.BOSS_SPAWNER) {
-            // Boss spawner complete when the boss block (tetrisRow == -99) is destroyed
             if (bossSpawnerActive && balls.none { it.tetrisRow == -99 }) {
                 bossSpawnerActive = false
-                balls.clear() // clear remaining spawned balls
-                isLevelComplete = true
+                balls.clear()
+                complete = true
             }
         } else if (levelConfig.levelType == LevelType.TITAN) {
-            // Titan level complete when no balls with radius >= 100 remain (titan killed)
-            // Remaining minions are cleaned up
             if (ballsSpawned >= levelConfig.ballCount && balls.none { it.radius >= 100f }) {
                 balls.clear()
-                isLevelComplete = true
+                complete = true
             }
         } else if (balls.isEmpty() && ballsSpawned >= levelConfig.ballCount) {
+            complete = true
+        }
+
+        if (complete) {
+            // Auto-collect all remaining coins on the ground
+            for (coin in coins) {
+                coinsCollected += coin.value
+            }
+            coins.clear()
             isLevelComplete = true
         }
     }
