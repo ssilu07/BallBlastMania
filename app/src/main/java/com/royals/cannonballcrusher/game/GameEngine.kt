@@ -151,7 +151,7 @@ class GameEngine(
     // Boss Spawner state - rectangle boss at top that spawns balls
     private var bossSpawnerActive = false
     private var bossSpawnTimer = 0f
-    private val bossSpawnInterval = 1.5f // seconds between ball spawns
+    private val bossSpawnInterval = 0.8f // seconds between ball spawns (fast)
 
     // Titan state - spawns minions periodically
     private var titanMinionTimer = 0f
@@ -1065,13 +1065,13 @@ class GameEngine(
                 }
             }
             LevelType.BOSS_SPAWNER -> {
-                // Boss spawner continuously spawns balls while the boss block is alive
+                // Boss spawner continuously spawns balls fast while the boss block is alive
                 if (bossSpawnerActive && balls.any { it.tetrisRow == -99 }) {
                     bossSpawnTimer += dt
                     if (bossSpawnTimer >= bossSpawnInterval && balls.size < 10) {
                         bossSpawnTimer -= bossSpawnInterval
-                        // Spawn 2-3 balls at once
-                        val count = if (random.nextFloat() < 0.4f) 3 else 2
+                        // Spawn 3-4 balls at once, fast
+                        val count = if (random.nextFloat() < 0.4f) 4 else 3
                         repeat(count) { spawnBossSpawnerBall() }
                     }
                 }

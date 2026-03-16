@@ -385,7 +385,7 @@ object Levels {
         7 -> LevelType.RAIN
         8 -> LevelType.GOLDEN_WAVE
         9 -> LevelType.PINBALL
-        6 -> LevelType.BOSS_SPAWNER
+        6 -> LevelType.MIXED_WAVE
         11 -> LevelType.DUEL
         12 -> LevelType.ARMORED
         13 -> LevelType.ZIGZAG
