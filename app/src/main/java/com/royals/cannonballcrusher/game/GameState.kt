@@ -242,7 +242,7 @@ data class CannonUpgrades(
     val fireInterval: Float get() = (0.18f - fireRateLevel * 0.012f).coerceAtLeast(0.05f)
     val bulletStreams: Int get() = 1 + bulletStreamsLevel
     val critChance: Float get() = 0.08f + critChanceLevel * 0.02f  // 8% to 24%
-    val bulletSpeedMultiplier: Float get() = 1.0f + bulletSpeedLevel * 0.08f  // 1.0x to 1.64x
+    val bulletSpeedMultiplier: Float get() = 1.0f + bulletSpeedLevel * 0.15f  // 1.0x to 2.2x
 
     fun getLevelFor(category: UpgradeCategory): Int = when (category) {
         UpgradeCategory.DPS -> dpsLevel

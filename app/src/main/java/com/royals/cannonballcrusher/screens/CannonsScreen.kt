@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -215,7 +217,8 @@ private fun UpgradePanel(
                 .fillMaxWidth()
                 .padding(24.dp)
                 .background(themeColors.hudPanelBg, RoundedCornerShape(20.dp))
-                .padding(20.dp),
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -303,21 +306,31 @@ private fun UpgradePanel(
 
             Spacer(Modifier.height(4.dp))
 
-            // Upgrade rows — sequential unlock: DPS → FIRE_RATE → STREAMS
-            for (category in UpgradeCategory.entries) {
+            // Upgrade rows — DPS & BULLET_SPEED unlocked first, rest unlock when both are maxed
+            val dpsMaxed = upgrades.dpsLevel >= UpgradeCategory.DPS.maxLevel
+            val bulletSpeedMaxed = upgrades.bulletSpeedLevel >= UpgradeCategory.BULLET_SPEED.maxLevel
+            val bothMaxed = dpsMaxed && bulletSpeedMaxed
+            val upgradeOrder = listOf(
+                UpgradeCategory.DPS,
+                UpgradeCategory.BULLET_SPEED,
+                UpgradeCategory.FIRE_RATE,
+                UpgradeCategory.CRIT_CHANCE,
+                UpgradeCategory.BULLET_STREAMS
+            )
+            for (category in upgradeOrder) {
                 val isLocked = when (category) {
                     UpgradeCategory.DPS -> false
-                    UpgradeCategory.FIRE_RATE -> upgrades.dpsLevel < UpgradeCategory.DPS.maxLevel
-                    UpgradeCategory.BULLET_STREAMS -> upgrades.fireRateLevel < UpgradeCategory.FIRE_RATE.maxLevel
-                    UpgradeCategory.CRIT_CHANCE -> upgrades.bulletStreamsLevel < UpgradeCategory.BULLET_STREAMS.maxLevel
-                    UpgradeCategory.BULLET_SPEED -> upgrades.critChanceLevel < UpgradeCategory.CRIT_CHANCE.maxLevel
+                    UpgradeCategory.BULLET_SPEED -> false
+                    UpgradeCategory.FIRE_RATE -> !bothMaxed
+                    UpgradeCategory.BULLET_STREAMS -> !bothMaxed
+                    UpgradeCategory.CRIT_CHANCE -> !bothMaxed
                 }
                 val prerequisite = when (category) {
                     UpgradeCategory.DPS -> ""
-                    UpgradeCategory.FIRE_RATE -> "Max DAMAGE first"
-                    UpgradeCategory.BULLET_STREAMS -> "Max FIRE RATE first"
-                    UpgradeCategory.CRIT_CHANCE -> "Max STREAMS first"
-                    UpgradeCategory.BULLET_SPEED -> "Max CRIT CHANCE first"
+                    UpgradeCategory.BULLET_SPEED -> ""
+                    UpgradeCategory.FIRE_RATE -> "Max DAMAGE & BULLET SPEED first"
+                    UpgradeCategory.BULLET_STREAMS -> "Max DAMAGE & BULLET SPEED first"
+                    UpgradeCategory.CRIT_CHANCE -> "Max DAMAGE & BULLET SPEED first"
                 }
                 UpgradeRow(
                     category = category,

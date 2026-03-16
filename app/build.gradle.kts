@@ -12,10 +12,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("D:/java/Key/cannon_ball_crusher.jks")
-            storePassword = "8750257510"
-            keyAlias = "key0"
-            keyPassword = "8750257510"
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "D:/java/Key/cannon_ball_crusher.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "8750257510"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "key0"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "8750257510"
         }
     }
 
@@ -23,8 +23,8 @@ android {
         applicationId = "com.royals.cannonballcrusher"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -14,7 +14,7 @@ class GameEngine(
 ) {
     companion object {
         private const val GRAVITY = 500f
-        private const val BULLET_SPEED = 1200f
+        private const val BULLET_SPEED = 1800f
         private const val DEFAULT_FIRE_INTERVAL = 0.35f
         // MIN_BOUNCE_VELOCITY calculated dynamically for half-screen bounce
         const val BULLET_RADIUS = 6f
