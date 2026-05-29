@@ -1290,8 +1290,8 @@ class GameEngine(
 
             // GROWING: slowly increase radius over time
             if (isGrowing && ball.blockWidth <= 0f) {
-                val growRate = 3f + levelConfig.levelNumber * 0.1f // px/sec
-                val maxRadius = 120f
+                val growRate = 2f + levelConfig.levelNumber * 0.05f // px/sec
+                val maxRadius = 80f
                 if (ball.radius < maxRadius) {
                     ball.radius = (ball.radius + growRate * effectiveDt).coerceAtMost(maxRadius)
                 }
@@ -1628,7 +1628,11 @@ class GameEngine(
                         // since 3-way split creates exponentially more balls
                         // Tetris blocks don't split
                         // Cap total balls on screen to prevent lag from chain-splitting
-                        val maxTotalBalls = if (levelConfig.levelType == LevelType.SPLIT_FRENZY) 30 else 18
+                        val maxTotalBalls = when (levelConfig.levelType) {
+                            LevelType.SPLIT_FRENZY -> 30
+                            LevelType.GROWING -> 12
+                            else -> 18
+                        }
                         val currentTotal = balls.size + newBalls.size - ballsToRemove.size
                         if (ball.blockWidth <= 0f && ball.radius > minSplitRadius * 1.5f && currentTotal < maxTotalBalls) {
                             val newRadius = ball.radius * 0.75f

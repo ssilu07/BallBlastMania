@@ -699,9 +699,9 @@ object Levels {
     private fun createGrowingConfig(n: Int) = LevelConfig(
         levelNumber = n,
         ballCount = when { n <= 25 -> 3; n <= 35 -> 4; else -> (4 + (n - 35) / 5).coerceAtMost(7) },
-        baseHp = when { n <= 25 -> 8 + n * 2; else -> 12 + n * 3 },
-        ballSpeed = 30f + n * 1.5f,
-        ballRadiusMin = 25f, ballRadiusMax = 40f,  // start small, they grow!
+        baseHp = when { n <= 25 -> 6 + n * 2; else -> 10 + n * 3 },
+        ballSpeed = 25f + n * 1.2f,
+        ballRadiusMin = 25f, ballRadiusMax = 45f,  // start small, they grow!
         formationType = FormationType.WAVE,
         levelType = LevelType.GROWING
     )
