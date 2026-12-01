@@ -1,0 +1,1375 @@
+using System;
+using System.Collections.Generic;
+using BallBlastMania.Data;
+using BallBlastMania.Visuals;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace BallBlastMania.Core
+{
+    /// <summary>
+    /// Core 3D Arcade Game Engine for BallBlastMania 3D.
+    /// Implements 100% of the 20 LevelTypes, 10 Formations, 12 Cannons with perks,
+    /// 5 Upgrade categories, 6 Power-Ups, 3D ball splitting & fracture shattering,
+    /// coins, combo multipliers, Phoenix auto-revive, and end-of-level stats.
+    /// </summary>
+    public class GameManager : MonoBehaviour
+    {
+        private const float PixelToWorld = 9.0f / 1080f; // 1080px -> 9.0 world units
+        private const float Gravity = 11.5f;
+        private const float BaseBulletSpeed = 24.0f;
+        private const float BulletRadius = 0.14f;
+        private const float CannonY = 0.42f;
+        private const float CannonHalfWidth = 0.58f;
+        private const float CannonHeight = 1.25f;
+        private const float CoinCollectRadius = 1.05f;
+        private const float PowerUpRadius = 0.36f;
+        private const float PowerUpDropChance = 0.16f;
+        private const float ComboTimeout = 2.5f;
+
+        private class BallEntity
+        {
+            public int Id;
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public float Radius;
+            public float BlockWidth; // >0 => Tetris or BossSpawner 3D block
+            public int TetrisRow;    // -99 => BossSpawner
+            public int Hp;
+            public int MaxHp;
+            public int ArmorHp;
+            public bool IsGolden;
+            public Color Color;
+            public Ball3DView View;
+        }
+
+        private class BulletEntity
+        {
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public bool HasPierced;
+            public bool IsCritical;
+            public Transform Transform;
+        }
+
+        private class CoinEntity
+        {
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public int Value;
+            public float Life;
+            public bool OnGround;
+            public Transform Transform;
+        }
+
+        private class PowerUpEntity
+        {
+            public Vector2 Pos;
+            public float SpeedY;
+            public PowerUpType Type;
+            public float Life;
+            public Transform Transform;
+        }
+
+        // References
+        private Arena3DEnvironment _arena;
+        private VFX3DManager _vfx;
+        private ProceduralAudioManager _audio;
+        private Cannon3DController _cannon;
+        private Camera _mainCamera;
+        private Transform _entitiesRoot;
+
+        // Current run config
+        public LevelConfig CurrentLevelConfig { get; private set; }
+        public Difficulty CurrentDifficulty { get; private set; }
+        public CannonSpec ActiveCannonSpec { get; private set; }
+        public CannonUpgrades ActiveUpgrades { get; private set; }
+
+        // Public live state for HUD
+        public AppScreenState ScreenState { get; private set; } = AppScreenState.MainMenu;
+        public int Score { get; private set; }
+        public int CoinsCollected { get; private set; }
+        public int ComboCount { get; private set; }
+        public float ComboTimer { get; private set; }
+        public PowerUpType? ActivePowerUp { get; private set; }
+        public float PowerUpTimer { get; private set; }
+        public float PowerUpMaxTimer { get; private set; }
+        public bool HasShield { get; private set; }
+        public float LevelProgress { get; private set; }
+        public float BossHpRatio { get; private set; }
+        public bool HasActiveBoss { get; private set; }
+
+        public int ComboMultiplier => ComboCount >= 20 ? 5 : (ComboCount >= 12 ? 4 : (ComboCount >= 7 ? 3 : (ComboCount >= 3 ? 2 : 1)));
+
+        // Events for UI
+        public event Action<AppScreenState> OnScreenStateChanged;
+        public event Action<int, int, int, int, GameStats> OnLevelCompleted; // level, score, stars, coins, stats
+        public event Action<int, int, int, GameStats> OnGameOverEvent;       // level, score, coins, stats
+
+        // Entities
+        private readonly List<BallEntity> _balls = new();
+        private readonly List<BulletEntity> _bullets = new();
+        private readonly List<CoinEntity> _coins = new();
+        private readonly List<PowerUpEntity> _powerUps = new();
+
+        // Run internals
+        private float _gameTime;
+        private float _fireTimer;
+        private float _spawnTimer;
+        private int _ballsSpawned;
+        private int _ballsDestroyed;
+        private int _totalBulletsFired;
+        private int _bulletsHit;
+        private int _maxComboReached;
+        private int _nextBallId;
+        private bool _autoReviveAvailable;
+        private float _minSplitRadius;
+
+        private float _effectiveFireInterval;
+        private int _effectiveDamage;
+        private float _effectiveCritChance;
+        private int _effectiveStreams;
+        private float _effectiveBulletSpeed;
+
+        // Formations & special mode states
+        private List<FormationSlot> _formationSlots = new();
+        private int _formationIndex;
+        private float _formationTimer;
+
+        private bool _snakeActive;
+        private List<Vector2> _snakePath = new();
+        private int _snakePathOffset;
+        private float _snakePathAccum;
+
+        private bool _tetrisActive;
+        private int _tetrisRowsSpawned;
+        private float _tetrisRowTimer;
+        private float _tetrisDescentSpeed;
+
+        private bool _bossSpawnerActive;
+        private float _bossSpawnTimer;
+        private float _titanMinionTimer;
+        private float _gravityPulseTimer;
+
+        // Input
+        private float _cannonX;
+        private bool _pointerDragging;
+        private float _dragStartWorldX;
+        private float _cannonStartX;
+
+        private static readonly Color[] BallPalette =
+        {
+            CannonDatabase.Hex(0xFF4757), CannonDatabase.Hex(0xFF7F50), CannonDatabase.Hex(0xFFD32A),
+            CannonDatabase.Hex(0x2ED573), CannonDatabase.Hex(0x1E90FF), CannonDatabase.Hex(0xA55EEA),
+            CannonDatabase.Hex(0xFF6B81), CannonDatabase.Hex(0x00D2D3), CannonDatabase.Hex(0xFFA502),
+            CannonDatabase.Hex(0x7BED9F), CannonDatabase.Hex(0x70A1FF), CannonDatabase.Hex(0xECCC68)
+        };
+
+        public void Initialize(Arena3DEnvironment arena, VFX3DManager vfx, ProceduralAudioManager audio, Cannon3DController cannon, Camera cam)
+        {
+            _arena = arena;
+            _vfx = vfx;
+            _audio = audio;
+            _cannon = cannon;
+            _mainCamera = cam;
+
+            _entitiesRoot = new GameObject("EntitiesRoot").transform;
+            _entitiesRoot.SetParent(transform, false);
+
+            ShowMenuShowcase();
+        }
+
+        public void SetScreenState(AppScreenState state)
+        {
+            ScreenState = state;
+            if (state == AppScreenState.MainMenu || state == AppScreenState.Cannons || state == AppScreenState.LevelSelect || state == AppScreenState.Settings)
+            {
+                ShowMenuShowcase();
+            }
+            OnScreenStateChanged?.Invoke(state);
+        }
+
+        public void PreviewCannonSkin(CannonType type)
+        {
+            if (_cannon != null)
+            {
+                _cannon.ApplySkin(type);
+                _cannon.SetShowcaseMode(true);
+            }
+        }
+
+        private void ShowMenuShowcase()
+        {
+            ClearEntities();
+            if (_cannon != null)
+            {
+                _cannon.transform.position = new Vector3(0f, CannonY, 0f);
+                _cannon.ApplySkin(SaveManager.SelectedCannon);
+                _cannon.SetShieldActive(false);
+                _cannon.SetShowcaseMode(true);
+            }
+        }
+
+        public void StartLevel(int levelNumber, CannonType cannonType)
+        {
+            ClearEntities();
+
+            CurrentLevelConfig = LevelDatabase.GetLevel(levelNumber);
+            CurrentDifficulty = LevelDatabase.GetDifficulty(levelNumber);
+            ActiveCannonSpec = CannonDatabase.Get(cannonType);
+            ActiveUpgrades = SaveManager.GetCannonUpgrades(cannonType);
+
+            _effectiveFireInterval = Mathf.Max(0.055f, ActiveUpgrades.FireInterval * (1f - ActiveCannonSpec.FireRateBonus));
+            _effectiveDamage = Mathf.Max(1, Mathf.RoundToInt(ActiveUpgrades.DamageMultiplier * (1f + ActiveCannonSpec.DamageBonus)));
+            _effectiveCritChance = ActiveUpgrades.CritChance + ActiveCannonSpec.CritBonus;
+            _effectiveStreams = ActiveUpgrades.BulletStreams;
+            _effectiveBulletSpeed = BaseBulletSpeed * ActiveUpgrades.BulletSpeedMultiplier;
+            _autoReviveAvailable = ActiveCannonSpec.HasAutoRevive;
+
+            _minSplitRadius = CurrentLevelConfig.LevelType == LevelType.SplitFrenzy
+                ? 35f * PixelToWorld
+                : Mathf.Clamp(35f - (levelNumber - 1) * 1.2f, 28f, 35f) * PixelToWorld;
+
+            Score = 0;
+            CoinsCollected = 0;
+            ComboCount = 0;
+            ComboTimer = 0f;
+            ActivePowerUp = null;
+            PowerUpTimer = 0f;
+            PowerUpMaxTimer = 0f;
+            HasShield = false;
+            LevelProgress = 0f;
+            HasActiveBoss = CurrentLevelConfig.IsBoss;
+            BossHpRatio = 1f;
+
+            _gameTime = 0f;
+            _fireTimer = 0f;
+            _spawnTimer = 0f;
+            _ballsSpawned = 0;
+            _ballsDestroyed = 0;
+            _totalBulletsFired = 0;
+            _bulletsHit = 0;
+            _maxComboReached = 0;
+            _nextBallId = 1;
+
+            _formationSlots = LevelDatabase.GenerateSlots(CurrentLevelConfig.FormationType, CurrentLevelConfig.BallCount);
+            _formationIndex = 0;
+            _formationTimer = 0f;
+
+            _snakeActive = false;
+            _tetrisActive = false;
+            _tetrisRowsSpawned = 0;
+            _tetrisRowTimer = 0f;
+            _bossSpawnerActive = false;
+            _bossSpawnTimer = 0f;
+            _titanMinionTimer = 0f;
+            _gravityPulseTimer = 0f;
+
+            _cannonX = 0f;
+            _cannon.transform.position = new Vector3(0f, CannonY, 0f);
+            _cannon.ApplySkin(cannonType);
+            _cannon.SetShieldActive(false);
+            _cannon.SetShowcaseMode(false);
+
+            SpawnInitialWave();
+
+            ScreenState = AppScreenState.Playing;
+            OnScreenStateChanged?.Invoke(ScreenState);
+        }
+
+        public void TogglePause()
+        {
+            if (ScreenState == AppScreenState.Playing)
+            {
+                ScreenState = AppScreenState.Paused;
+                OnScreenStateChanged?.Invoke(ScreenState);
+            }
+            else if (ScreenState == AppScreenState.Paused)
+            {
+                ScreenState = AppScreenState.Playing;
+                OnScreenStateChanged?.Invoke(ScreenState);
+            }
+        }
+
+        public void RevivePlayer()
+        {
+            HasShield = true;
+            _cannon.SetShieldActive(true);
+            _arena.AddShake(0.32f);
+            _audio.PlayPowerUp();
+
+            foreach (var b in _balls)
+            {
+                b.Vel.y = Mathf.Max(Mathf.Abs(b.Vel.y), 6.0f);
+                if (b.Pos.y < 4.5f) b.Pos.y = 5.5f;
+            }
+            _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.5f, 0f), 3.6f, new Color(0.2f, 0.95f, 0.55f));
+            _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.8f, 0f), "REVIVED!", new Color(0.2f, 0.95f, 0.55f), 5.0f);
+
+            ScreenState = AppScreenState.Playing;
+            OnScreenStateChanged?.Invoke(ScreenState);
+        }
+
+        private void ClearEntities()
+        {
+            foreach (var b in _balls) if (b.View != null) Destroy(b.View.gameObject);
+            _balls.Clear();
+            foreach (var bl in _bullets) if (bl.Transform != null) Destroy(bl.Transform.gameObject);
+            _bullets.Clear();
+            foreach (var c in _coins) if (c.Transform != null) Destroy(c.Transform.gameObject);
+            _coins.Clear();
+            foreach (var p in _powerUps) if (p.Transform != null) Destroy(p.Transform.gameObject);
+            _powerUps.Clear();
+            _vfx?.ClearAll();
+        }
+
+        private void SpawnInitialWave()
+        {
+            var type = CurrentLevelConfig.LevelType;
+            int bonus = ActiveUpgrades.FireRateLevel / 3;
+            switch (type)
+            {
+                case LevelType.Boss:
+                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 0f, -1.2f, CannonDatabase.Hex(0xFF3838), 0, false, true);
+                    break;
+                case LevelType.MiniBossDuo:
+                    SpawnSingleBall(-1.8f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 0.8f, -1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
+                    SpawnSingleBall(1.8f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), -0.8f, -1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
+                    break;
+                case LevelType.SplitFrenzy:
+                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), UnityEngine.Random.Range(-1.2f, 1.2f), -1.0f, CannonDatabase.Hex(0xFF1744), 0, false, true);
+                    break;
+                case LevelType.Titan:
+                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1.2f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), UnityEngine.Random.Range(-0.5f, 0.5f), -0.8f, CannonDatabase.Hex(0x8E44AD), 0, false, true);
+                    break;
+                case LevelType.BossSpawner:
+                    _bossSpawnerActive = true;
+                    SpawnBossSpawnerBlock();
+                    break;
+                case LevelType.TetrisDrop:
+                    _tetrisActive = true;
+                    _tetrisDescentSpeed = Mathf.Max(0.85f, CurrentLevelConfig.BallSpeed * CurrentDifficulty.BallSpeedMultiplier() * PixelToWorld * 2.1f);
+                    SpawnTetrisRow();
+                    SpawnTetrisRow();
+                    break;
+                case LevelType.SnakeChain:
+                    SpawnSnakeChain();
+                    break;
+                case LevelType.Rain:
+                    int burst = Mathf.Min(8, CurrentLevelConfig.BallCount);
+                    for (int i = 0; i < burst; i++) SpawnRainBall();
+                    break;
+                case LevelType.Duel:
+                    SpawnDuelBall();
+                    break;
+                case LevelType.MeteorShower:
+                    for (int i = 0; i < Mathf.Min(3, CurrentLevelConfig.BallCount); i++) SpawnMeteorBall();
+                    break;
+                default:
+                    int initCount = Mathf.Min(1 + bonus, CurrentLevelConfig.BallCount);
+                    for (int i = 0; i < initCount; i++) SpawnStandardForMode();
+                    break;
+            }
+        }
+
+        private int ScaledHp(float mult) => Mathf.Max(1, Mathf.RoundToInt(CurrentLevelConfig.BaseHp * CurrentDifficulty.HpMultiplier() * mult));
+        private float ScaledSpeed() => Mathf.Max(1.2f, CurrentLevelConfig.BallSpeed * CurrentDifficulty.BallSpeedMultiplier() * PixelToWorld * 3.2f);
+
+        private void SpawnStandardForMode(FormationSlot? slot = null)
+        {
+            if (_ballsSpawned >= CurrentLevelConfig.BallCount) return;
+            if (_balls.Count >= CurrentDifficulty.MaxBallsOnScreen()) return;
+
+            var t = CurrentLevelConfig.LevelType;
+            float r = UnityEngine.Random.Range(CurrentLevelConfig.BallRadiusMin, CurrentLevelConfig.BallRadiusMax) * PixelToWorld;
+            int hp = ScaledHp(UnityEngine.Random.Range(0.8f, 1.2f));
+            float spd = ScaledSpeed();
+
+            bool isGolden = t == LevelType.GoldenWave;
+            int armorHp = t == LevelType.Armored ? Mathf.Max(2, Mathf.RoundToInt(hp * UnityEngine.Random.Range(0.3f, 0.5f))) : 0;
+            Color col = BallPalette[UnityEngine.Random.Range(0, BallPalette.Length)];
+
+            if (t == LevelType.MixedWave)
+            {
+                float roll = UnityEngine.Random.value;
+                if (roll > 0.7f) isGolden = true;
+                else if (roll > 0.4f) armorHp = Mathf.Max(2, Mathf.RoundToInt(hp * 0.4f));
+            }
+            if (isGolden) col = CannonDatabase.Hex(0xFFD700);
+            else if (armorHp > 0) col = CannonDatabase.Hex(0x7F8C8D);
+            else if (t == LevelType.Growing) col = CannonDatabase.Hex(0x2ECC71);
+            else if (t == LevelType.Zigzag) col = CannonDatabase.Hex(0x536DFE);
+            else if (t == LevelType.Pinball) col = CannonDatabase.Hex(0x00E5FF);
+
+            float x = slot.HasValue && slot.Value.XFraction > 0.01f
+                ? Mathf.Lerp(-Arena3DEnvironment.ArenaHalfWidth + r, Arena3DEnvironment.ArenaHalfWidth - r, slot.Value.XFraction)
+                : UnityEngine.Random.Range(-Arena3DEnvironment.ArenaHalfWidth + r + 0.2f, Arena3DEnvironment.ArenaHalfWidth - r - 0.2f);
+            float y = Arena3DEnvironment.TopY + r * 0.5f;
+            float vx = UnityEngine.Random.Range(-spd * 0.5f, spd * 0.5f) + (slot.HasValue ? slot.Value.VelocityXBias * PixelToWorld : 0f);
+            float vy = -UnityEngine.Random.Range(0.5f, 1.8f);
+
+            if (t == LevelType.Pinball)
+            {
+                bool left = UnityEngine.Random.value > 0.5f;
+                x = left ? -Arena3DEnvironment.ArenaHalfWidth + r : Arena3DEnvironment.ArenaHalfWidth - r;
+                y = UnityEngine.Random.Range(9.5f, 13.0f);
+                vx = left ? spd * 1.1f : -spd * 1.1f;
+                vy = UnityEngine.Random.Range(-1.5f, 1.5f);
+            }
+
+            SpawnSingleBall(x, y, r, hp, vx, vy, col, armorHp, isGolden, false);
+        }
+
+        private void SpawnRainBall()
+        {
+            if (_ballsSpawned >= CurrentLevelConfig.BallCount || _balls.Count >= 10) return;
+            float r = UnityEngine.Random.Range(CurrentLevelConfig.BallRadiusMin, CurrentLevelConfig.BallRadiusMax) * PixelToWorld;
+            int hp = ScaledHp(UnityEngine.Random.Range(0.7f, 1.0f));
+            float x = UnityEngine.Random.Range(-Arena3DEnvironment.ArenaHalfWidth + r, Arena3DEnvironment.ArenaHalfWidth - r);
+            SpawnSingleBall(x, Arena3DEnvironment.TopY + UnityEngine.Random.Range(0.2f, 1.6f), r, hp,
+                UnityEngine.Random.Range(-1.4f, 1.4f), -UnityEngine.Random.Range(2.5f, 4.5f),
+                BallPalette[UnityEngine.Random.Range(0, BallPalette.Length)], 0, false, false);
+        }
+
+        private void SpawnMeteorBall()
+        {
+            if (_ballsSpawned >= CurrentLevelConfig.BallCount) return;
+            float r = UnityEngine.Random.Range(CurrentLevelConfig.BallRadiusMin, CurrentLevelConfig.BallRadiusMax) * PixelToWorld;
+            int hp = ScaledHp(UnityEngine.Random.Range(0.8f, 1.2f));
+            float x = UnityEngine.Random.Range(-Arena3DEnvironment.ArenaHalfWidth + r + 0.3f, Arena3DEnvironment.ArenaHalfWidth - r - 0.3f);
+            SpawnSingleBall(x, Arena3DEnvironment.TopY + 1.5f, r, hp,
+                UnityEngine.Random.Range(-1.0f, 1.0f), -UnityEngine.Random.Range(5.5f, 8.0f),
+                CannonDatabase.Hex(0xFF5722), 0, false, false);
+        }
+
+        private void SpawnDuelBall()
+        {
+            if (_ballsSpawned >= CurrentLevelConfig.BallCount) return;
+            int wave = _ballsSpawned + 1;
+            float prog = (float)wave / Mathf.Max(1, CurrentLevelConfig.BallCount);
+            float r = Mathf.Lerp(CurrentLevelConfig.BallRadiusMin, CurrentLevelConfig.BallRadiusMax, prog) * PixelToWorld;
+            int hp = ScaledHp(0.6f + prog * 0.8f);
+            Color col = Color.Lerp(CannonDatabase.Hex(0x2ECC71), CannonDatabase.Hex(0xFF1744), prog);
+            SpawnSingleBall(0f, Arena3DEnvironment.TopY + r, r, hp, UnityEngine.Random.Range(-1.5f, 1.5f), -1.0f, col, 0, false, false);
+            _vfx.SpawnFloatingText(new Vector3(0f, 10.5f, 0f), $"DUEL {wave}/{CurrentLevelConfig.BallCount}", col, 5.2f);
+        }
+
+        private void SpawnBossSpawnerBlock()
+        {
+            float w = 3.2f;
+            float halfH = 1.15f;
+            int hp = Mathf.Max(15, ScaledHp(1f));
+            SpawnSingleBall(0f, 11.2f, halfH, hp, 0f, 0f, CannonDatabase.Hex(0xC0392B), 0, false, true, w, -99);
+        }
+
+        private void SpawnSnakeChain()
+        {
+            float r = CurrentLevelConfig.BallRadiusMin * 1.1f * PixelToWorld;
+            _snakePath = LevelDatabase.GenerateSnakePath(Arena3DEnvironment.ArenaHalfWidth * 2f, CurrentLevelConfig.BallCount, r);
+            _snakePathOffset = 0;
+            _snakePathAccum = 0f;
+            _snakeActive = true;
+
+            for (int i = 0; i < CurrentLevelConfig.BallCount; i++)
+            {
+                int idx = Mathf.Min(i, _snakePath.Count - 1);
+                Vector2 p = _snakePath[idx];
+                Color col = Color.Lerp(CannonDatabase.Hex(0x2ECC71), CannonDatabase.Hex(0x00BCD4), (float)i / Mathf.Max(1, CurrentLevelConfig.BallCount));
+                SpawnSingleBall(p.x, p.y, r, ScaledHp(UnityEngine.Random.Range(0.85f, 1.15f)), 0f, 0f, col, 0, false, false);
+            }
+        }
+
+        private void SpawnTetrisRow()
+        {
+            if (_tetrisRowsSpawned >= CurrentLevelConfig.BallCount) return;
+            int rowIdx = _tetrisRowsSpawned;
+            int blockCount = UnityEngine.Random.Range(3, 6);
+            float usableW = Arena3DEnvironment.ArenaHalfWidth * 2f - 0.5f;
+            float blockW = (usableW - (blockCount - 1) * 0.14f) / blockCount;
+            float startX = -usableW * 0.5f + blockW * 0.5f;
+
+            for (int i = 0; i < blockCount; i++)
+            {
+                if (UnityEngine.Random.value < 0.15f && blockCount > 3) continue; // occasional gap
+                float bx = startX + i * (blockW + 0.14f);
+                float bh = UnityEngine.Random.Range(0.65f, 0.95f);
+                Color col = BallPalette[(rowIdx + i) % BallPalette.Length];
+                SpawnSingleBall(bx, Arena3DEnvironment.TopY + 1.0f + rowIdx * 0.1f, bh * 0.5f,
+                    ScaledHp(UnityEngine.Random.Range(0.75f, 1.25f)), 0f, 0f, col, 0, false, false, blockW, rowIdx);
+            }
+            _tetrisRowsSpawned++;
+        }
+
+        private void SpawnSingleBall(float x, float y, float radius, int hp, float vx, float vy, Color color,
+            int armorHp, bool isGolden, bool isBoss, float blockWidth = 0f, int tetrisRow = -1, bool countTowardSpawned = true)
+        {
+            var go = new GameObject($"Ball3D_{_nextBallId}");
+            go.transform.SetParent(_entitiesRoot, false);
+            go.transform.position = new Vector3(x, y, 0f);
+            var view = go.AddComponent<Ball3DView>();
+            view.Initialize(radius, blockWidth, color, hp, armorHp, isGolden, isBoss);
+
+            _balls.Add(new BallEntity
+            {
+                Id = _nextBallId++,
+                Pos = new Vector2(x, y),
+                Vel = new Vector2(vx, vy),
+                Radius = radius,
+                BlockWidth = blockWidth,
+                TetrisRow = tetrisRow,
+                Hp = hp,
+                MaxHp = hp,
+                ArmorHp = armorHp,
+                IsGolden = isGolden,
+                Color = color,
+                View = view
+            });
+
+            if (countTowardSpawned) _ballsSpawned++;
+        }
+
+        private void Update()
+        {
+            if (ScreenState != AppScreenState.Playing) return;
+
+            float dt = Mathf.Min(Time.deltaTime, 0.033f);
+            _gameTime += dt;
+
+            HandleInput(dt);
+            UpdateComboAndPowerUp(dt);
+            UpdateFiring(dt);
+            UpdateSpawning(dt);
+            UpdateBullets(dt);
+            UpdateBalls(dt);
+            CheckBulletBallCollisions();
+            UpdatePowerUpItems(dt);
+            UpdateCoins(dt);
+            CheckBallCannonCollision();
+            UpdateProgressAndBossHud();
+            CheckLevelComplete();
+        }
+
+        private void HandleInput(float dt)
+        {
+            float clampX = Arena3DEnvironment.ArenaHalfWidth - CannonHalfWidth - 0.15f;
+
+            // Keyboard movement (A/D or Left/Right)
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                float dir = 0f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir += 1f;
+                if (Mathf.Abs(dir) > 0.01f)
+                    _cannonX = Mathf.Clamp(_cannonX + dir * 10.5f * dt, -clampX, clampX);
+
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    TogglePause();
+                    return;
+                }
+            }
+
+            // Mouse / Touch drag projected onto Z=0 arena plane
+            var pointer = Pointer.current;
+            if (pointer != null && _mainCamera != null)
+            {
+                bool pressed = pointer.press.isPressed;
+                if (pressed)
+                {
+                    Vector2 screenPos = pointer.position.ReadValue();
+                    Ray ray = _mainCamera.ScreenPointToRay(screenPos);
+                    if (Mathf.Abs(ray.direction.z) > 0.001f)
+                    {
+                        float t = -ray.origin.z / ray.direction.z;
+                        float worldX = ray.origin.x + ray.direction.x * t;
+                        if (!_pointerDragging)
+                        {
+                            _pointerDragging = true;
+                            _dragStartWorldX = worldX;
+                            _cannonStartX = _cannonX;
+                        }
+                        else
+                        {
+                            float delta = (worldX - _dragStartWorldX) * 1.15f;
+                            _cannonX = Mathf.Clamp(_cannonStartX + delta, -clampX, clampX);
+                        }
+                    }
+                }
+                else
+                {
+                    _pointerDragging = false;
+                }
+            }
+
+            _cannon.transform.position = new Vector3(_cannonX, CannonY, 0f);
+        }
+
+        private void UpdateComboAndPowerUp(float dt)
+        {
+            if (ComboCount > 0)
+            {
+                ComboTimer -= dt;
+                if (ComboTimer <= 0f) { ComboCount = 0; ComboTimer = 0f; }
+            }
+
+            if (ActivePowerUp.HasValue)
+            {
+                PowerUpTimer -= dt;
+                if (PowerUpTimer <= 0f)
+                {
+                    ActivePowerUp = null;
+                    PowerUpTimer = 0f;
+                }
+            }
+        }
+
+        private void UpdateFiring(float dt)
+        {
+            float interval = ActivePowerUp == PowerUpType.RapidFire ? _effectiveFireInterval * 0.38f : _effectiveFireInterval;
+            _fireTimer += dt;
+            while (_fireTimer >= interval)
+            {
+                _fireTimer -= interval;
+                Vector3 muzzle = _cannon.MuzzleWorldPosition;
+                int streams = ActivePowerUp == PowerUpType.TripleShot ? Mathf.Max(_effectiveStreams, 3) : _effectiveStreams;
+
+                if (streams == 1)
+                {
+                    SpawnBullet(new Vector2(muzzle.x, muzzle.y), new Vector2(0f, _effectiveBulletSpeed));
+                }
+                else
+                {
+                    float spreadW = (streams - 1) * 0.24f;
+                    float startX = muzzle.x - spreadW * 0.5f;
+                    for (int i = 0; i < streams; i++)
+                    {
+                        float bx = startX + i * (spreadW / Mathf.Max(1, streams - 1));
+                        float vx = (bx - muzzle.x) * 3.8f;
+                        SpawnBullet(new Vector2(bx, muzzle.y), new Vector2(vx, _effectiveBulletSpeed));
+                    }
+                }
+
+                _cannon.TriggerRecoil();
+                _audio.PlayFire();
+            }
+        }
+
+        private void SpawnBullet(Vector2 pos, Vector2 vel)
+        {
+            bool isCrit = UnityEngine.Random.value < _effectiveCritChance;
+            bool isMega = ActivePowerUp == PowerUpType.MegaBlast;
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = "Bullet3D";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(_entitiesRoot, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            float s = isMega ? 0.24f : (isCrit ? 0.16f : 0.13f);
+            go.transform.localScale = new Vector3(s, s * 1.9f, s);
+
+            Color col = isMega ? CannonDatabase.Hex(0xFF6F00) : (isCrit ? CannonDatabase.Hex(0xFF3838) : ActiveCannonSpec.Glow);
+            string key = $"Bullet_{ColorUtility.ToHtmlStringRGB(col)}";
+            go.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetCachedLit(key, col, 0.1f, 0.95f, col, 3.4f);
+
+            _bullets.Add(new BulletEntity { Pos = pos, Vel = vel, IsCritical = isCrit, Transform = go.transform });
+            _totalBulletsFired++;
+
+            if (_bullets.Count > 90)
+            {
+                Destroy(_bullets[0].Transform.gameObject);
+                _bullets.RemoveAt(0);
+            }
+        }
+
+        private void UpdateSpawning(float dt)
+        {
+            var type = CurrentLevelConfig.LevelType;
+            if (type == LevelType.TetrisDrop)
+            {
+                if (_tetrisRowsSpawned >= CurrentLevelConfig.BallCount) return;
+                _tetrisRowTimer += dt;
+                float interval = 1.65f / Mathf.Max(0.4f, _tetrisDescentSpeed);
+                if (_tetrisRowTimer >= interval) { _tetrisRowTimer -= interval; SpawnTetrisRow(); }
+                return;
+            }
+
+            if (type == LevelType.BossSpawner)
+            {
+                var boss = _balls.Find(b => b.TetrisRow == -99);
+                if (boss != null)
+                {
+                    _bossSpawnTimer += dt;
+                    if (_bossSpawnTimer >= 1.1f && _balls.Count < 10)
+                    {
+                        _bossSpawnTimer -= 1.1f;
+                        int cnt = UnityEngine.Random.Range(2, 4);
+                        for (int i = 0; i < cnt; i++)
+                        {
+                            float r = UnityEngine.Random.Range(0.26f, 0.42f);
+                            SpawnSingleBall(boss.Pos.x + UnityEngine.Random.Range(-1.1f, 1.1f), boss.Pos.y - boss.Radius - r,
+                                r, Mathf.Max(1, ScaledHp(0.22f)), UnityEngine.Random.Range(-2.5f, 2.5f), -1.8f,
+                                BallPalette[UnityEngine.Random.Range(0, BallPalette.Length)], 0, false, false, 0f, -1, false);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (type == LevelType.Titan)
+            {
+                _titanMinionTimer += dt;
+                if (_titanMinionTimer >= 3.5f && _balls.Count < 12)
+                {
+                    _titanMinionTimer -= 3.5f;
+                    var titan = _balls.Find(b => b.Radius >= 0.9f);
+                    if (titan != null)
+                    {
+                        float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                        SpawnSingleBall(titan.Pos.x + Mathf.Cos(ang) * 1.1f, titan.Pos.y + Mathf.Sin(ang) * 1.1f,
+                            0.28f, Mathf.Max(1, ScaledHp(0.15f)), Mathf.Cos(ang) * 3.5f, Mathf.Sin(ang) * 3.5f,
+                            CannonDatabase.Hex(0xCE93D8), 0, false, false, 0f, -1, false);
+                    }
+                }
+                return;
+            }
+
+            if (_ballsSpawned >= CurrentLevelConfig.BallCount) return;
+
+            if (type == LevelType.Duel)
+            {
+                if (_balls.Count == 0) SpawnDuelBall();
+                return;
+            }
+            if (type == LevelType.Rain)
+            {
+                _spawnTimer += dt;
+                float rainInt = Mathf.Max(0.18f, CurrentDifficulty.SpawnIntervalSeconds() * 0.3f);
+                while (_spawnTimer >= rainInt && _ballsSpawned < CurrentLevelConfig.BallCount) { _spawnTimer -= rainInt; SpawnRainBall(); }
+                return;
+            }
+            if (type == LevelType.MeteorShower)
+            {
+                _spawnTimer += dt;
+                float mInt = Mathf.Max(0.35f, CurrentDifficulty.SpawnIntervalSeconds() * 0.5f);
+                while (_spawnTimer >= mInt && _ballsSpawned < CurrentLevelConfig.BallCount) { _spawnTimer -= mInt; SpawnMeteorBall(); }
+                return;
+            }
+            if (type == LevelType.Boss || type == LevelType.MiniBossDuo || type == LevelType.SnakeChain || type == LevelType.SplitFrenzy)
+                return;
+
+            if (_balls.Count >= CurrentDifficulty.MaxBallsOnScreen()) return;
+            float speedMult = CurrentLevelConfig.SpeedMultiplier;
+            _formationTimer += dt * speedMult;
+            while (_formationIndex < _formationSlots.Count && _formationTimer >= _formationSlots[_formationIndex].DelaySeconds)
+            {
+                if (_balls.Count >= CurrentDifficulty.MaxBallsOnScreen()) break;
+                SpawnStandardForMode(_formationSlots[_formationIndex]);
+                _formationIndex++;
+            }
+            if (_formationIndex >= _formationSlots.Count && _ballsSpawned < CurrentLevelConfig.BallCount)
+            {
+                _spawnTimer += dt * speedMult;
+                if (_spawnTimer >= CurrentDifficulty.SpawnIntervalSeconds())
+                {
+                    _spawnTimer -= CurrentDifficulty.SpawnIntervalSeconds();
+                    SpawnStandardForMode();
+                }
+            }
+        }
+
+        private void UpdateBullets(float dt)
+        {
+            for (int i = _bullets.Count - 1; i >= 0; i--)
+            {
+                var b = _bullets[i];
+                b.Pos += b.Vel * dt;
+                b.Transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                if (b.Pos.y > Arena3DEnvironment.TopY + 1.5f || Mathf.Abs(b.Pos.x) > Arena3DEnvironment.ArenaHalfWidth + 1.5f)
+                {
+                    Destroy(b.Transform.gameObject);
+                    _bullets.RemoveAt(i);
+                }
+            }
+        }
+
+        private void UpdateBalls(float dt)
+        {
+            if (_snakeActive)
+            {
+                if (_balls.Count == 0 || _snakePath.Count == 0) { _snakeActive = false; return; }
+                float stepsPerSec = 1.1f + CurrentLevelConfig.LevelNumber * 0.04f;
+                _snakePathAccum += stepsPerSec * dt;
+                int steps = Mathf.FloorToInt(_snakePathAccum);
+                if (steps > 0) { _snakePathOffset += steps; _snakePathAccum -= steps; }
+                for (int i = 0; i < _balls.Count; i++)
+                {
+                    int idx = Mathf.Clamp(_snakePathOffset + i, 0, _snakePath.Count - 1);
+                    _balls[i].Pos = _snakePath[idx];
+                    _balls[i].View.transform.position = new Vector3(_balls[i].Pos.x, _balls[i].Pos.y, 0f);
+                }
+                return;
+            }
+
+            if (_tetrisActive)
+            {
+                foreach (var b in _balls)
+                {
+                    b.Pos.y -= _tetrisDescentSpeed * dt;
+                    b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                    if (b.Pos.y - b.Radius <= CannonY + CannonHeight * 0.7f)
+                    {
+                        TriggerCannonHit(b);
+                        return;
+                    }
+                }
+                return;
+            }
+
+            float freezeMult = ActivePowerUp == PowerUpType.Freeze ? 0.3f : 1f;
+            float effDt = dt * CurrentLevelConfig.SpeedMultiplier * freezeMult;
+            var type = CurrentLevelConfig.LevelType;
+
+            float gravMult = 1f;
+            if (type == LevelType.GravityPulse)
+            {
+                _gravityPulseTimer += dt;
+                gravMult = ((_gravityPulseTimer % 4f) / 4f) < 0.5f ? 1.85f : 0.3f;
+            }
+            else if (type == LevelType.Pinball) gravMult = 0.18f;
+
+            var meteorsToExplode = new List<BallEntity>();
+
+            foreach (var b in _balls)
+            {
+                if (b.TetrisRow == -99) continue; // Boss Spawner stays anchored at top
+
+                b.Vel.y -= Gravity * gravMult * effDt;
+                b.Pos += b.Vel * effDt;
+
+                if (type == LevelType.Zigzag)
+                {
+                    b.Pos.x += Mathf.Sin(_gameTime * 3.5f + b.Id * 1.5f) * 2.6f * effDt;
+                }
+                if (type == LevelType.Growing && b.Radius < 0.92f)
+                {
+                    b.Radius = Mathf.Min(0.92f, b.Radius + 0.035f * effDt);
+                    b.View.UpdateDimensions(b.Radius, 0f);
+                }
+
+                // Walls
+                float limitX = Arena3DEnvironment.ArenaHalfWidth - b.Radius;
+                if (b.Pos.x < -limitX)
+                {
+                    b.Pos.x = -limitX;
+                    b.Vel.x = Mathf.Abs(b.Vel.x) * (type == LevelType.Pinball ? 1.04f : 1f);
+                }
+                else if (b.Pos.x > limitX)
+                {
+                    b.Pos.x = limitX;
+                    b.Vel.x = -Mathf.Abs(b.Vel.x) * (type == LevelType.Pinball ? 1.04f : 1f);
+                }
+
+                // Ceiling
+                if (b.Pos.y + b.Radius > Arena3DEnvironment.TopY + 1.2f && b.Vel.y > 0f)
+                {
+                    b.Vel.y = -Mathf.Abs(b.Vel.y) * 0.9f;
+                }
+
+                // Floor bounce
+                if (b.Pos.y - b.Radius < Arena3DEnvironment.GroundY)
+                {
+                    if (type == LevelType.MeteorShower && b.Radius >= 0.28f)
+                    {
+                        meteorsToExplode.Add(b);
+                    }
+                    else
+                    {
+                        b.Pos.y = Arena3DEnvironment.GroundY + b.Radius;
+                        float targetHeight = type == LevelType.BouncyChaos ? UnityEngine.Random.Range(9.0f, 12.2f) : 7.6f;
+                        float minBounce = Mathf.Sqrt(2f * Gravity * targetHeight);
+                        float reflected = Mathf.Abs(b.Vel.y) * 0.88f;
+                        b.Vel.y = type == LevelType.Pinball ? Mathf.Max(reflected, 7.5f) : Mathf.Max(reflected, minBounce);
+                        b.Vel.x += UnityEngine.Random.Range(-1.2f, 1.2f);
+                        b.Vel.x = Mathf.Clamp(b.Vel.x, -6.5f, 6.5f);
+                        b.View.TriggerBounceSquash();
+                    }
+                }
+
+                b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+            }
+
+            // Meteor ground impacts
+            foreach (var m in meteorsToExplode)
+            {
+                _vfx.SpawnBallShatter(new Vector3(m.Pos.x, m.Pos.y, 0f), m.Radius, m.Color, false);
+                _audio.PlayShatter(false);
+                _arena.AddShake(0.22f);
+                Destroy(m.View.gameObject);
+                _balls.Remove(m);
+                _ballsDestroyed++;
+                Score += m.MaxHp;
+
+                if (_balls.Count < 12)
+                {
+                    int frags = UnityEngine.Random.Range(2, 4);
+                    for (int i = 0; i < frags; i++)
+                    {
+                        SpawnSingleBall(m.Pos.x + UnityEngine.Random.Range(-0.4f, 0.4f), 0.45f, 0.20f,
+                            Mathf.Max(1, Mathf.RoundToInt(m.MaxHp * 0.2f)),
+                            UnityEngine.Random.Range(-3.2f, 3.2f), UnityEngine.Random.Range(7.5f, 10.5f),
+                            CannonDatabase.Hex(0xFF9800), 0, false, false, 0f, -1, false);
+                    }
+                }
+            }
+        }
+
+        private void CheckBulletBallCollisions()
+        {
+            var newChildren = new List<BallEntity>();
+            var removedBalls = new HashSet<BallEntity>();
+
+            for (int bi = _bullets.Count - 1; bi >= 0; bi--)
+            {
+                var bullet = _bullets[bi];
+                bool removeBullet = false;
+
+                for (int i = _balls.Count - 1; i >= 0; i--)
+                {
+                    var ball = _balls[i];
+                    if (removedBalls.Contains(ball)) continue;
+
+                    bool hit;
+                    if (ball.BlockWidth > 0.01f)
+                    {
+                        float hw = ball.BlockWidth * 0.5f + BulletRadius;
+                        float hh = ball.Radius + BulletRadius;
+                        hit = Mathf.Abs(bullet.Pos.x - ball.Pos.x) <= hw && Mathf.Abs(bullet.Pos.y - ball.Pos.y) <= hh;
+                    }
+                    else
+                    {
+                        float minDist = ball.Radius + BulletRadius;
+                        hit = (bullet.Pos - ball.Pos).sqrMagnitude <= minDist * minDist;
+                    }
+
+                    if (!hit) continue;
+
+                    _bulletsHit++;
+                    if (ActiveCannonSpec.HasPiercing && !bullet.HasPierced)
+                        bullet.HasPierced = true;
+                    else
+                        removeBullet = true;
+
+                    int dmg = _effectiveDamage * (bullet.IsCritical ? 2 : 1) * (ActivePowerUp == PowerUpType.MegaBlast ? 5 : 1);
+                    if (ball.ArmorHp > 0)
+                    {
+                        int abs = Mathf.Min(dmg, ball.ArmorHp);
+                        ball.ArmorHp -= abs;
+                        dmg -= abs;
+                    }
+                    ball.Hp -= dmg;
+                    Score++;
+                    ball.View.UpdateStats(ball.Hp, ball.ArmorHp);
+                    ball.View.TriggerHitFlash();
+
+                    _vfx.SpawnHitSparks(new Vector3(bullet.Pos.x, bullet.Pos.y, 0f), ball.Color, bullet.IsCritical);
+                    _audio.PlayHit(bullet.IsCritical);
+
+                    if (bullet.IsCritical)
+                        _vfx.SpawnFloatingText(new Vector3(bullet.Pos.x, bullet.Pos.y + 0.35f, 0f), "CRIT!", CannonDatabase.Hex(0xFF3838), 3.2f);
+
+                    if (ball.Hp <= 0)
+                    {
+                        removedBalls.Add(ball);
+                        HandleBallDestroyed(ball, newChildren);
+                    }
+
+                    if (removeBullet) break;
+                }
+
+                if (removeBullet)
+                {
+                    Destroy(bullet.Transform.gameObject);
+                    _bullets.RemoveAt(bi);
+                }
+            }
+
+            foreach (var rb in removedBalls)
+            {
+                if (rb.View != null) Destroy(rb.View.gameObject);
+                _balls.Remove(rb);
+            }
+            if (removedBalls.Count > 0 && _snakeActive)
+            {
+                _snakeActive = false;
+                foreach (var b in _balls)
+                    b.Vel = new Vector2(UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(1f, 3.5f));
+            }
+            _balls.AddRange(newChildren);
+        }
+
+        private void HandleBallDestroyed(BallEntity ball, List<BallEntity> newChildren)
+        {
+            _ballsDestroyed++;
+            ComboCount++;
+            if (ComboCount > _maxComboReached) _maxComboReached = ComboCount;
+            ComboTimer = ComboTimeout;
+
+            int mult = ComboMultiplier;
+            int pts = ball.MaxHp * mult;
+            Score += pts;
+
+            bool isBigBoss = CurrentLevelConfig.IsBoss && ball.Radius > 0.7f;
+            _vfx.SpawnBallShatter(new Vector3(ball.Pos.x, ball.Pos.y, 0f), ball.Radius, ball.Color, isBigBoss);
+            _audio.PlayShatter(isBigBoss);
+            _arena.AddShake(Mathf.Clamp(0.10f + ball.Radius * 0.22f, 0.12f, 0.42f));
+
+            string txt = mult > 1 ? $"+{pts} x{mult}" : $"+{ball.MaxHp}";
+            _vfx.SpawnFloatingText(new Vector3(ball.Pos.x, ball.Pos.y + ball.Radius * 0.6f, 0f), txt,
+                mult > 1 ? CannonDatabase.Hex(0xFFD700) : Color.white, 3.8f + mult * 0.4f);
+
+            // Explosive cannon AOE splash
+            if (ActiveCannonSpec.HasExplosive)
+            {
+                float splashR = ball.Radius * 2.6f;
+                int splashDmg = Mathf.Max(1, _effectiveDamage / 2);
+                foreach (var other in _balls)
+                {
+                    if (other == ball || other.Hp <= 0) continue;
+                    if (Vector2.Distance(other.Pos, ball.Pos) <= splashR + other.Radius)
+                    {
+                        other.Hp -= splashDmg;
+                        other.View.UpdateStats(other.Hp, other.ArmorHp);
+                        other.View.TriggerHitFlash();
+                    }
+                }
+            }
+
+            // Coins on final shatter or boss
+            bool canSplit = ball.BlockWidth <= 0.01f && ball.Radius > _minSplitRadius * 1.45f;
+            if (!canSplit || CurrentLevelConfig.IsBoss)
+            {
+                int baseCoins = CurrentLevelConfig.IsBoss ? UnityEngine.Random.Range(8, 15) : UnityEngine.Random.Range(2, 6);
+                float multCoins = (1f + ActiveCannonSpec.CoinBonus) * (ball.IsGolden ? 3f : 1f);
+                int count = Mathf.Max(baseCoins, Mathf.RoundToInt(baseCoins * multCoins));
+                for (int i = 0; i < count; i++) SpawnCoin(ball.Pos);
+            }
+
+            // PowerUp drop
+            if (ball.Radius > 0.28f && UnityEngine.Random.value < PowerUpDropChance)
+            {
+                var all = (PowerUpType[])Enum.GetValues(typeof(PowerUpType));
+                SpawnPowerUp(ball.Pos, all[UnityEngine.Random.Range(0, all.Length)]);
+            }
+
+            // Split into 2 (or 3 for SplitFrenzy) 3D child spheres
+            int maxBalls = CurrentLevelConfig.LevelType == LevelType.SplitFrenzy ? 12 : 16;
+            if (canSplit && _balls.Count + newChildren.Count < maxBalls)
+            {
+                float nr = ball.Radius * 0.74f;
+                int nhp = Mathf.Max(1, Mathf.RoundToInt(ball.MaxHp * (CurrentLevelConfig.LevelType == LevelType.SplitFrenzy ? 0.4f : 0.5f)));
+                bool childCanSplit = nr > _minSplitRadius * 1.45f;
+                Color c1 = ball.IsGolden ? CannonDatabase.Hex(0xFFD700) : (!childCanSplit ? CannonDatabase.Hex(0x2ED573) : BallPalette[UnityEngine.Random.Range(0, 6)]);
+                Color c2 = ball.IsGolden ? CannonDatabase.Hex(0xFFC107) : (!childCanSplit ? CannonDatabase.Hex(0x1ABC9C) : BallPalette[UnityEngine.Random.Range(3, 9)]);
+
+                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(-nr * 0.7f, 0.1f), new Vector2(-Mathf.Abs(ball.Vel.x) - UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c1, ball.IsGolden));
+                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(nr * 0.7f, 0.1f), new Vector2(Mathf.Abs(ball.Vel.x) + UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c2, ball.IsGolden));
+
+                if (CurrentLevelConfig.LevelType == LevelType.SplitFrenzy && _balls.Count + newChildren.Count < 12)
+                {
+                    newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(0f, nr * 0.7f), new Vector2(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(6.5f, 9.0f)), nr, nhp, CannonDatabase.Hex(0xFF5722), ball.IsGolden));
+                }
+            }
+        }
+
+        private BallEntity CreateSplitChild(Vector2 pos, Vector2 vel, float radius, int hp, Color color, bool isGolden)
+        {
+            var go = new GameObject($"Ball3D_{_nextBallId}");
+            go.transform.SetParent(_entitiesRoot, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            var view = go.AddComponent<Ball3DView>();
+            view.Initialize(radius, 0f, color, hp, 0, isGolden, false);
+            return new BallEntity
+            {
+                Id = _nextBallId++,
+                Pos = pos,
+                Vel = vel,
+                Radius = radius,
+                Hp = hp,
+                MaxHp = hp,
+                IsGolden = isGolden,
+                Color = color,
+                View = view
+            };
+        }
+
+        private void SpawnCoin(Vector2 pos)
+        {
+            if (_coins.Count > 55) { CoinsCollected++; return; }
+            var go = new GameObject("Coin3D");
+            go.transform.SetParent(_entitiesRoot, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = ProceduralMeshFactory.CoinMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = MaterialLibrary.GetCachedLit("GoldCoin", CannonDatabase.Hex(0xFFD700), 0.92f, 0.88f, CannonDatabase.Hex(0xFFAA00), 1.4f);
+
+            _coins.Add(new CoinEntity
+            {
+                Pos = pos,
+                Vel = new Vector2(UnityEngine.Random.Range(-2.2f, 2.2f), UnityEngine.Random.Range(2.5f, 5.5f)),
+                Value = 1,
+                Life = 8f,
+                Transform = go.transform
+            });
+        }
+
+        private void SpawnPowerUp(Vector2 pos, PowerUpType type)
+        {
+            var spec = CannonDatabase.GetPowerUp(type);
+            var go = new GameObject($"PowerUp_{type}");
+            go.transform.SetParent(_entitiesRoot, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            go.transform.localScale = Vector3.one * PowerUpRadius;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = ProceduralMeshFactory.OctahedronMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = MaterialLibrary.GetCachedLit($"PU_{type}", spec.Color, 0.35f, 0.92f, spec.Color, 2.4f);
+
+            var lbl = new GameObject("Symbol");
+            lbl.transform.SetParent(go.transform, false);
+            lbl.transform.localPosition = new Vector3(0f, 0f, -1.2f);
+            var tmp = lbl.AddComponent<TextMeshPro>();
+            tmp.text = spec.Symbol;
+            tmp.fontSize = 8f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+
+            _powerUps.Add(new PowerUpEntity { Pos = pos, SpeedY = 3.2f, Type = type, Life = 10f, Transform = go.transform });
+        }
+
+        private void UpdatePowerUpItems(float dt)
+        {
+            for (int i = _powerUps.Count - 1; i >= 0; i--)
+            {
+                var pu = _powerUps[i];
+                pu.Pos.y -= pu.SpeedY * dt;
+                pu.Life -= dt;
+                pu.Transform.position = new Vector3(pu.Pos.x, pu.Pos.y, 0f);
+                pu.Transform.Rotate(Vector3.up, 160f * dt, Space.Self);
+
+                if (Vector2.Distance(pu.Pos, new Vector2(_cannonX, CannonY + 0.5f)) < PowerUpRadius + 0.72f)
+                {
+                    var spec = CannonDatabase.GetPowerUp(pu.Type);
+                    if (pu.Type == PowerUpType.Shield)
+                    {
+                        HasShield = true;
+                        _cannon.SetShieldActive(true);
+                    }
+                    else
+                    {
+                        ActivePowerUp = pu.Type;
+                        PowerUpMaxTimer = spec.Duration * (1f + ActiveCannonSpec.PowerUpDurationBonus);
+                        PowerUpTimer = PowerUpMaxTimer;
+                    }
+                    _audio.PlayPowerUp();
+                    _vfx.SpawnShockwave(new Vector3(pu.Pos.x, pu.Pos.y, 0f), 2.2f, spec.Color);
+                    _vfx.SpawnFloatingText(new Vector3(pu.Pos.x, pu.Pos.y + 0.6f, 0f), spec.Label, spec.Color, 4.5f);
+                    Destroy(pu.Transform.gameObject);
+                    _powerUps.RemoveAt(i);
+                    continue;
+                }
+
+                if (pu.Pos.y < -1f || pu.Life <= 0f)
+                {
+                    Destroy(pu.Transform.gameObject);
+                    _powerUps.RemoveAt(i);
+                }
+            }
+        }
+
+        private void UpdateCoins(float dt)
+        {
+            for (int i = _coins.Count - 1; i >= 0; i--)
+            {
+                var c = _coins[i];
+                c.Life -= dt;
+                if (c.Life <= 0f)
+                {
+                    Destroy(c.Transform.gameObject);
+                    _coins.RemoveAt(i);
+                    continue;
+                }
+
+                if (ActivePowerUp == PowerUpType.Magnet)
+                {
+                    Vector2 toCannon = new Vector2(_cannonX, CannonY + 0.4f) - c.Pos;
+                    c.Pos += toCannon.normalized * (12.0f * dt);
+                    c.OnGround = false;
+                }
+                else if (!c.OnGround)
+                {
+                    c.Vel.y -= Gravity * 0.85f * dt;
+                    c.Pos += c.Vel * dt;
+                    if (Mathf.Abs(c.Pos.x) > Arena3DEnvironment.ArenaHalfWidth - 0.25f)
+                    {
+                        c.Pos.x = Mathf.Sign(c.Pos.x) * (Arena3DEnvironment.ArenaHalfWidth - 0.25f);
+                        c.Vel.x = -c.Vel.x * 0.5f;
+                    }
+                    if (c.Pos.y <= 0.24f)
+                    {
+                        c.Pos.y = 0.24f;
+                        if (Mathf.Abs(c.Vel.y) < 1.2f) { c.OnGround = true; c.Vel = Vector2.zero; }
+                        else { c.Vel.y = Mathf.Abs(c.Vel.y) * 0.35f; c.Vel.x *= 0.5f; }
+                    }
+                }
+
+                c.Transform.position = new Vector3(c.Pos.x, c.Pos.y, 0f);
+                c.Transform.Rotate(Vector3.up, 220f * dt, Space.Self);
+
+                if ((c.Pos - new Vector2(_cannonX, CannonY + 0.2f)).sqrMagnitude < CoinCollectRadius * CoinCollectRadius)
+                {
+                    CoinsCollected += c.Value;
+                    _audio.PlayCoin(ComboCount);
+                    Destroy(c.Transform.gameObject);
+                    _coins.RemoveAt(i);
+                }
+            }
+        }
+
+        private void CheckBallCannonCollision()
+        {
+            if (_tetrisActive) return;
+            float cx1 = _cannonX - CannonHalfWidth;
+            float cx2 = _cannonX + CannonHalfWidth;
+            float cy1 = Arena3DEnvironment.GroundY;
+            float cy2 = CannonY + CannonHeight;
+
+            foreach (var b in _balls)
+            {
+                float clX = Mathf.Clamp(b.Pos.x, cx1, cx2);
+                float clY = Mathf.Clamp(b.Pos.y, cy1, cy2);
+                float dx = b.Pos.x - clX;
+                float dy = b.Pos.y - clY;
+                if (dx * dx + dy * dy < b.Radius * b.Radius)
+                {
+                    TriggerCannonHit(b);
+                    return;
+                }
+            }
+        }
+
+        private void TriggerCannonHit(BallEntity culprit)
+        {
+            if (HasShield)
+            {
+                HasShield = false;
+                _cannon.SetShieldActive(false);
+                culprit.Vel.y = Mathf.Max(Mathf.Abs(culprit.Vel.y) * 1.4f, 8.5f);
+                culprit.Vel.x += UnityEngine.Random.Range(-3.0f, 3.0f);
+                _arena.AddShake(0.28f);
+                _audio.PlayPowerUp();
+                _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.5f, 0f), 3.0f, CannonDatabase.Hex(0x2ECC71));
+                _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.6f, 0f), "SHIELD!", CannonDatabase.Hex(0x2ECC71), 4.8f);
+                return;
+            }
+
+            if (_autoReviveAvailable)
+            {
+                _autoReviveAvailable = false;
+                RevivePlayer();
+                _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 2.4f, 0f), "PHOENIX REVIVE!", CannonDatabase.Hex(0xFF9100), 5.2f);
+                return;
+            }
+
+            // Game Over
+            ScreenState = AppScreenState.GameOver;
+            _arena.AddShake(0.50f);
+            _audio.PlayLose();
+            _vfx.SpawnBallShatter(new Vector3(_cannonX, CannonY + 0.5f, 0f), 0.9f, CannonDatabase.Hex(0xFF6F00), true);
+
+            int halfCoins = CoinsCollected / 2;
+            SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
+            SaveManager.AddCoins(halfCoins);
+
+            var stats = BuildStats();
+            OnScreenStateChanged?.Invoke(ScreenState);
+            OnGameOverEvent?.Invoke(CurrentLevelConfig.LevelNumber, Score, halfCoins, stats);
+        }
+
+        private void UpdateProgressAndBossHud()
+        {
+            if (CurrentLevelConfig.LevelType == LevelType.TetrisDrop)
+            {
+                LevelProgress = Mathf.Clamp01((float)_tetrisRowsSpawned / Mathf.Max(1, CurrentLevelConfig.BallCount));
+            }
+            else
+            {
+                float spawnedFrac = (float)_ballsSpawned / Mathf.Max(1, CurrentLevelConfig.BallCount);
+                LevelProgress = Mathf.Clamp01(spawnedFrac - _balls.Count * 0.05f);
+            }
+
+            if (CurrentLevelConfig.IsBoss)
+            {
+                int curHp = 0, maxHp = 0;
+                foreach (var b in _balls) { curHp += Mathf.Max(0, b.Hp); maxHp += b.MaxHp; }
+                BossHpRatio = maxHp > 0 ? Mathf.Clamp01((float)curHp / maxHp) : 0f;
+            }
+        }
+
+        private void CheckLevelComplete()
+        {
+            bool done = false;
+            var type = CurrentLevelConfig.LevelType;
+
+            if (type == LevelType.TetrisDrop)
+                done = _balls.Count == 0 && _tetrisRowsSpawned >= CurrentLevelConfig.BallCount;
+            else if (type == LevelType.BossSpawner)
+                done = _bossSpawnerActive && !_balls.Exists(b => b.TetrisRow == -99);
+            else if (type == LevelType.Titan)
+                done = _ballsSpawned >= CurrentLevelConfig.BallCount && !_balls.Exists(b => b.Radius >= 0.85f);
+            else
+                done = _balls.Count == 0 && _ballsSpawned >= CurrentLevelConfig.BallCount;
+
+            if (!done) return;
+
+            // Auto-collect remaining coins
+            foreach (var c in _coins) { CoinsCollected += c.Value; if (c.Transform != null) Destroy(c.Transform.gameObject); }
+            _coins.Clear();
+            foreach (var b in _balls) if (b.View != null) Destroy(b.View.gameObject);
+            _balls.Clear();
+
+            LevelProgress = 1f;
+            ScreenState = AppScreenState.LevelComplete;
+            _audio.PlayWin();
+
+            int stars = Mathf.Max(1, LevelDatabase.CalculateStars(CurrentLevelConfig.LevelNumber, Score));
+            SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
+            SaveManager.SaveLevelStars(CurrentLevelConfig.LevelNumber, stars);
+            SaveManager.AddStars(stars);
+            SaveManager.AddCoins(CoinsCollected);
+            if (CurrentLevelConfig.LevelNumber >= SaveManager.CurrentLevel)
+                SaveManager.CurrentLevel = CurrentLevelConfig.LevelNumber + 1;
+
+            var stats = BuildStats();
+            OnScreenStateChanged?.Invoke(ScreenState);
+            OnLevelCompleted?.Invoke(CurrentLevelConfig.LevelNumber, Score, stars, CoinsCollected, stats);
+        }
+
+        private GameStats BuildStats() => new GameStats
+        {
+            TimePlayed = _gameTime,
+            BallsDestroyed = _ballsDestroyed,
+            MaxCombo = _maxComboReached,
+            BulletsFired = _totalBulletsFired,
+            BulletsHit = _bulletsHit
+        };
+    }
+}
