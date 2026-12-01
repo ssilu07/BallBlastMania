@@ -4,88 +4,17 @@ using UnityEngine;
 namespace BallBlastMania.UI
 {
     /// <summary>
-    /// Generates crisp, high-resolution 9-sliced procedural UI sprites at runtime:
-    /// - Glossy 3D Beveled Arcade Buttons (vertical gradient + top specular sheen + bottom 3D lip + border)
-    /// - Glassmorphic Cards with luminous rim borders
-    /// - Capsule Pills and glossy progress fills
-    /// Zero external texture dependencies and ultra-crisp at any resolution.
+    /// Procedural colorful arcade UI sprite & icon factory matching the reference screenshots:
+    /// - Glowing Neon-Bordered Glass Cards (amber, magenta, cyan, emerald, gold)
+    /// - Glossy 3D Beveled Arcade Buttons
+    /// - Custom Colorful Vector Icon Sprites: Lightning (Rapid Fire), Triple Orbs (Multi Shot),
+    ///   Shield, Mega Blast Starburst, Snowflake (Freeze), Gold Star, Gold Coin, Play, Boss Emblem, Checkmark
     /// </summary>
     public static class ArcadeUISprites
     {
         private static readonly Dictionary<string, Sprite> Cache = new();
 
-        public static Sprite GetGlossyButton(string key, Color topColor, Color bottomColor, Color lipColor, Color rimColor)
-        {
-            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
-
-            const int w = 128;
-            const int h = 128;
-            const int r = 30;
-            const int lipH = 12;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-
-            for (int y = 0; y < h; y++)
-            {
-                float ny = (float)y / (h - 1); // 0 = bottom, 1 = top
-                for (int x = 0; x < w; x++)
-                {
-                    float distOuter = RoundedRectSDF(x, y, w, h, r);
-                    float alphaOuter = Mathf.Clamp01(0.5f - distOuter);
-                    if (alphaOuter <= 0.001f)
-                    {
-                        tex.SetPixel(x, y, Color.clear);
-                        continue;
-                    }
-
-                    // Bottom 3D extrusion lip vs main button face
-                    float distFace = RoundedRectSDF(x, y - lipH, w, h - lipH, r - 2);
-                    bool inFace = distFace < 0f && y >= lipH;
-
-                    Color col;
-                    if (inFace)
-                    {
-                        float faceT = Mathf.Clamp01((float)(y - lipH) / (h - lipH - 1));
-                        col = Color.Lerp(bottomColor, topColor, faceT);
-
-                        // Soft glossy top specular highlight arc
-                        if (faceT > 0.56f)
-                        {
-                            float gloss = Mathf.SmoothStep(0.56f, 0.96f, faceT) * 0.24f;
-                            col = Color.Lerp(col, Color.white, gloss);
-                        }
-
-                        // Crisp inner top rim shine
-                        if (distFace > -3.2f && faceT > 0.35f)
-                        {
-                            col = Color.Lerp(col, rimColor, 0.55f);
-                        }
-                    }
-                    else
-                    {
-                        // Darker 3D bottom lip
-                        col = lipColor;
-                    }
-
-                    // Crisp outer rim
-                    if (distOuter > -2.5f)
-                    {
-                        col = Color.Lerp(col, rimColor, 0.35f);
-                    }
-
-                    col.a = alphaOuter;
-                    tex.SetPixel(x, y, col);
-                }
-            }
-
-            tex.Apply();
-            var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0,
-                SpriteMeshType.FullRect, new Vector4(r + 4, r + lipH + 4, r + 4, r + 4));
-            Cache[key] = sprite;
-            return sprite;
-        }
-
-        public static Sprite GetGlassCard(string key, Color topColor, Color bottomColor, Color borderColor, int radius = 32)
+        public static Sprite GetNeonCard(string key, Color topFill, Color botFill, Color neonBorder, int radius = 28)
         {
             if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
 
@@ -99,123 +28,259 @@ namespace BallBlastMania.UI
                 for (int x = 0; x < size; x++)
                 {
                     float dist = RoundedRectSDF(x, y, size, size, radius);
-                    float alphaMask = Mathf.Clamp01(0.5f - dist);
-                    if (alphaMask <= 0.001f)
+                    if (dist > 6f) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    // Outer soft neon glow halo
+                    if (dist > 0f)
                     {
-                        tex.SetPixel(x, y, Color.clear);
+                        float halo = Mathf.Clamp01(1f - dist / 6f);
+                        Color g = neonBorder;
+                        g.a = halo * halo * 0.55f;
+                        tex.SetPixel(x, y, g);
                         continue;
                     }
 
-                    Color col = Color.Lerp(bottomColor, topColor, ny);
-
-                    // Subtle top glass sheen
-                    if (ny > 0.72f)
+                    Color col = Color.Lerp(botFill, topFill, ny);
+                    // Subtle inner neon ambient bounce near edges
+                    if (dist > -14f)
                     {
-                        float sheen = Mathf.SmoothStep(0.72f, 1.0f, ny) * 0.10f;
-                        col = Color.Lerp(col, Color.white, sheen);
+                        float innerGlow = Mathf.Clamp01((dist + 14f) / 14f);
+                        col = Color.Lerp(col, neonBorder, innerGlow * 0.24f);
                     }
-
-                    // Crisp luminous rim border (3px)
-                    if (dist > -3.2f)
+                    // Crisp bright neon rim (3.5px)
+                    if (dist > -3.8f)
                     {
-                        float borderBlend = Mathf.Clamp01((dist + 3.2f) / 1.8f);
-                        col = Color.Lerp(col, borderColor, borderBlend * borderColor.a);
-                        col.a = Mathf.Max(col.a, borderColor.a * borderBlend);
+                        float rim = Mathf.Clamp01((dist + 3.8f) / 2.2f);
+                        col = Color.Lerp(col, Color.Lerp(neonBorder, Color.white, 0.35f), rim);
+                        col.a = 1f;
                     }
-
-                    col.a *= alphaMask;
                     tex.SetPixel(x, y, col);
                 }
             }
 
             tex.Apply();
-            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                SpriteMeshType.FullRect, new Vector4(radius + 4, radius + 4, radius + 4, radius + 4));
-            Cache[key] = sprite;
-            return sprite;
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(radius + 8, radius + 8, radius + 8, radius + 8));
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite GetGlossyButton(string key, Color topColor, Color bottomColor, Color lipColor, Color rimColor)
+        {
+            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const int w = 128, h = 128, r = 30, lipH = 12;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float distOuter = RoundedRectSDF(x, y, w, h, r);
+                    float alphaOuter = Mathf.Clamp01(0.5f - distOuter);
+                    if (alphaOuter <= 0.001f) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    float distFace = RoundedRectSDF(x, y - lipH, w, h - lipH, r - 2);
+                    bool inFace = distFace < 0f && y >= lipH;
+                    Color col;
+                    if (inFace)
+                    {
+                        float faceT = Mathf.Clamp01((float)(y - lipH) / (h - lipH - 1));
+                        col = Color.Lerp(bottomColor, topColor, faceT);
+                        if (faceT > 0.55f) col = Color.Lerp(col, Color.white, Mathf.SmoothStep(0.55f, 0.96f, faceT) * 0.28f);
+                        if (distFace > -3.2f && faceT > 0.35f) col = Color.Lerp(col, rimColor, 0.6f);
+                    }
+                    else col = lipColor;
+
+                    if (distOuter > -2.5f) col = Color.Lerp(col, rimColor, 0.4f);
+                    col.a = alphaOuter;
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(r + 4, r + lipH + 4, r + 4, r + 4));
+            Cache[key] = sp;
+            return sp;
         }
 
         public static Sprite GetPill(string key, Color topColor, Color bottomColor, Color borderColor)
-        {
-            return GetGlassCard(key, topColor, bottomColor, borderColor, radius: 56);
-        }
+            => GetNeonCard(key, topColor, bottomColor, borderColor, radius: 52);
 
         public static Sprite GetStarIcon()
         {
-            if (Cache.TryGetValue("Icon_Star", out var existing) && existing != null) return existing;
+            if (Cache.TryGetValue("Icon_Star", out var e) && e != null) return e;
             const int s = 64;
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
             Vector2 c = new(s * 0.5f, s * 0.5f);
-            Color goldTop = new(1.0f, 0.88f, 0.22f);
-            Color goldBot = new(0.96f, 0.62f, 0.04f);
-
             for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
             {
-                for (int x = 0; x < s; x++)
-                {
-                    Vector2 p = new(x - c.x, y - c.y);
-                    float ang = Mathf.Atan2(p.y, p.x) - Mathf.PI * 0.5f;
-                    float seg = Mathf.PI * 2f / 5f;
-                    float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
-                    float r = p.magnitude;
-                    float starR = Mathf.Lerp(26f, 11.5f, Mathf.Abs(a) / (seg * 0.5f));
-                    float alpha = Mathf.Clamp01((starR - r) * 0.85f);
-                    Color col = Color.Lerp(goldBot, goldTop, (float)y / s);
-                    col.a = alpha;
-                    tex.SetPixel(x, y, col);
-                }
+                Vector2 p = new(x - c.x, y - c.y);
+                float ang = Mathf.Atan2(p.y, p.x) - Mathf.PI * 0.5f;
+                float seg = Mathf.PI * 2f / 5f;
+                float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
+                float starR = Mathf.Lerp(27f, 11.5f, Mathf.Abs(a) / (seg * 0.5f));
+                float alpha = Mathf.Clamp01((starR - p.magnitude) * 0.9f);
+                Color col = Color.Lerp(new Color(1f, 0.62f, 0.04f), new Color(1f, 0.95f, 0.35f), (float)y / s);
+                col.a = alpha;
+                tex.SetPixel(x, y, col);
             }
             tex.Apply();
-            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
-            Cache["Icon_Star"] = sp;
-            return sp;
+            return Cache["Icon_Star"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
         public static Sprite GetCoinIcon()
         {
-            if (Cache.TryGetValue("Icon_Coin", out var existing) && existing != null) return existing;
+            if (Cache.TryGetValue("Icon_Coin", out var e) && e != null) return e;
             const int s = 64;
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
             Vector2 c = new(s * 0.5f, s * 0.5f);
-
             for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
             {
-                for (int x = 0; x < s; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x, y), c);
-                    if (d > 28f) { tex.SetPixel(x, y, Color.clear); continue; }
-                    float alpha = Mathf.Clamp01(28f - d);
-                    Color col = d > 22f ? new Color(0.95f, 0.62f, 0.04f) : Color.Lerp(new Color(0.98f, 0.72f, 0.08f), new Color(1.0f, 0.94f, 0.42f), (float)y / s);
-                    if (d < 16f && d > 13.5f) col = Color.Lerp(col, Color.white, 0.45f);
-                    col.a = alpha;
-                    tex.SetPixel(x, y, col);
-                }
+                float d = Vector2.Distance(new Vector2(x, y), c);
+                if (d > 28f) { tex.SetPixel(x, y, Color.clear); continue; }
+                Color col = d > 22f ? new Color(0.95f, 0.58f, 0.02f) : Color.Lerp(new Color(0.98f, 0.72f, 0.06f), new Color(1f, 0.96f, 0.45f), (float)y / s);
+                if (d < 16f && d > 13.5f) col = Color.Lerp(col, Color.white, 0.5f);
+                col.a = Mathf.Clamp01(28f - d);
+                tex.SetPixel(x, y, col);
             }
             tex.Apply();
-            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
-            Cache["Icon_Coin"] = sp;
-            return sp;
+            return Cache["Icon_Coin"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
         public static Sprite GetPlayIcon()
         {
-            if (Cache.TryGetValue("Icon_Play", out var existing) && existing != null) return existing;
+            if (Cache.TryGetValue("Icon_Play", out var e) && e != null) return e;
             const int s = 64;
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
             for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
             {
-                for (int x = 0; x < s; x++)
-                {
-                    float nx = (x - 16f) / 36f;
-                    float ny = Mathf.Abs(y - 32f) / 22f;
-                    bool inside = nx >= 0f && nx <= 1f && ny <= (1f - nx);
-                    tex.SetPixel(x, y, inside ? Color.white : Color.clear);
-                }
+                float nx = (x - 16f) / 36f;
+                float ny = Mathf.Abs(y - 32f) / 22f;
+                tex.SetPixel(x, y, (nx >= 0f && nx <= 1f && ny <= (1f - nx)) ? Color.white : Color.clear);
             }
             tex.Apply();
-            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
-            Cache["Icon_Play"] = sp;
-            return sp;
+            return Cache["Icon_Play"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetLightningIcon()
+        {
+            if (Cache.TryGetValue("Icon_Bolt", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float nx = x / 64f, ny = y / 64f;
+                bool topTri = ny >= 0.44f && ny <= 0.92f && nx >= (0.56f - (ny - 0.44f) * 0.65f) && nx <= (0.64f - (ny - 0.44f) * 0.15f);
+                bool botTri = ny >= 0.08f && ny <= 0.56f && nx >= (0.36f + (0.56f - ny) * 0.15f) && nx <= (0.68f - (0.56f - ny) * 0.65f);
+                if (topTri || botTri)
+                    tex.SetPixel(x, y, Color.Lerp(new Color(1f, 0.55f, 0.02f), new Color(1f, 0.96f, 0.45f), ny));
+                else tex.SetPixel(x, y, Color.clear);
+            }
+            tex.Apply();
+            return Cache["Icon_Bolt"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetShieldIcon()
+        {
+            if (Cache.TryGetValue("Icon_Shield", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float nx = (x - 32f) / 24f;
+                float ny = (y - 32f) / 26f;
+                float maxW = ny > 0.1f ? 0.92f : Mathf.Lerp(0.0f, 0.92f, Mathf.Clamp01((ny + 1.0f) / 1.1f));
+                bool inside = ny >= -0.96f && ny <= 0.88f && Mathf.Abs(nx) <= maxW;
+                if (!inside) { tex.SetPixel(x, y, Color.clear); continue; }
+                bool border = Mathf.Abs(nx) > maxW - 0.18f || ny > 0.72f || ny < -0.78f;
+                Color col = border ? new Color(0.70f, 0.96f, 1f) : Color.Lerp(new Color(0.02f, 0.48f, 0.95f), new Color(0.16f, 0.92f, 1f), (ny + 1f) * 0.5f);
+                if (nx > 0f && !border) col = Color.Lerp(col, new Color(0.02f, 0.30f, 0.72f), 0.25f);
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_Shield"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetTripleShotIcon()
+        {
+            if (Cache.TryGetValue("Icon_Triple", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2[] orbs = { new(32, 46), new(16, 36), new(48, 36) };
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                Color col = Color.clear;
+                // 3 glowing magenta-purple orbs + trails
+                foreach (var o in orbs)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), o);
+                    if (d < 9.5f)
+                    {
+                        col = Color.Lerp(new Color(0.75f, 0.20f, 1f), Color.white, Mathf.Clamp01(1f - d / 9.5f));
+                        col.a = Mathf.Clamp01(9.5f - d);
+                    }
+                    else if (y < o.y && y > 10 && Mathf.Abs(x - Mathf.Lerp(32f, o.x, (y - 10f) / (o.y - 10f))) < 2.6f)
+                    {
+                        col = new Color(0.85f, 0.45f, 1f, Mathf.Clamp01((y - 10f) / 28f));
+                    }
+                }
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_Triple"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetMegaBlastIcon()
+        {
+            if (Cache.TryGetValue("Icon_Blast", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new(32, 32);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                Vector2 p = new(x - c.x, y - c.y);
+                float ang = Mathf.Atan2(p.y, p.x);
+                float seg = Mathf.PI * 2f / 8f;
+                float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
+                float rMax = Mathf.Lerp(28f, 12f, Mathf.Abs(a) / (seg * 0.5f));
+                float d = p.magnitude;
+                if (d > rMax) { tex.SetPixel(x, y, Color.clear); continue; }
+                Color col = d < 10f ? Color.white : Color.Lerp(new Color(1f, 0.90f, 0.20f), new Color(1f, 0.28f, 0.05f), d / rMax);
+                col.a = Mathf.Clamp01(rMax - d);
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_Blast"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetCheckIcon()
+        {
+            if (Cache.TryGetValue("Icon_Check", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(32, 32));
+                if (d > 28f) { tex.SetPixel(x, y, Color.clear); continue; }
+                // Green circle with white checkmark
+                bool leg1 = x >= 16 && x <= 28 && Mathf.Abs((y - 20f) - (28f - x) * 1.1f) < 3.8f;
+                bool leg2 = x >= 27 && x <= 48 && Mathf.Abs((y - 20f) - (x - 27f) * 1.15f) < 3.8f;
+                Color col = (leg1 || leg2) ? Color.white : new Color(0.10f, 0.85f, 0.42f);
+                col.a = Mathf.Clamp01(28f - d);
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_Check"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static float RoundedRectSDF(float x, float y, float w, float h, float r)

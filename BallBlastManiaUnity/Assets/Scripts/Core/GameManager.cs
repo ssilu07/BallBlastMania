@@ -247,6 +247,7 @@ namespace BallBlastMania.Core
             _fireTimer = 0f;
             _spawnTimer = 0f;
             _ballsSpawned = 0;
+            _skillCooldowns.Clear();
             _ballsDestroyed = 0;
             _totalBulletsFired = 0;
             _bulletsHit = 0;
@@ -290,6 +291,38 @@ namespace BallBlastMania.Core
                 ScreenState = AppScreenState.Playing;
                 OnScreenStateChanged?.Invoke(ScreenState);
             }
+        }
+
+        // Active Power-Up Skill Cooldowns (interactive bottom HUD skill buttons!)
+        private readonly Dictionary<PowerUpType, float> _skillCooldowns = new();
+        private const float SkillCooldownDuration = 14f;
+
+        public float GetSkillCooldownRemaining(PowerUpType type)
+            => _skillCooldowns.TryGetValue(type, out float rem) ? Mathf.Max(0f, rem) : 0f;
+
+        public bool TryActivateSkill(PowerUpType type)
+        {
+            if (ScreenState != AppScreenState.Playing) return false;
+            if (GetSkillCooldownRemaining(type) > 0.01f) return false;
+
+            var spec = CannonDatabase.GetPowerUp(type);
+            if (type == PowerUpType.Shield)
+            {
+                HasShield = true;
+                _cannon.SetShieldActive(true);
+            }
+            else
+            {
+                ActivePowerUp = type;
+                PowerUpMaxTimer = spec.Duration * (1f + ActiveCannonSpec.PowerUpDurationBonus);
+                PowerUpTimer = PowerUpMaxTimer;
+            }
+            _skillCooldowns[type] = SkillCooldownDuration;
+            _audio.PlayPowerUp();
+            _arena.AddShake(0.18f);
+            _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.6f, 0f), 2.8f, spec.Color);
+            _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.8f, 0f), spec.Label + "!", spec.Color, 4.8f);
+            return true;
         }
 
         public void RevivePlayer()
@@ -626,6 +659,15 @@ namespace BallBlastMania.Core
                 {
                     ActivePowerUp = null;
                     PowerUpTimer = 0f;
+                }
+            }
+
+            if (_skillCooldowns.Count > 0)
+            {
+                var keys = new List<PowerUpType>(_skillCooldowns.Keys);
+                foreach (var k in keys)
+                {
+                    _skillCooldowns[k] = Mathf.Max(0f, _skillCooldowns[k] - dt);
                 }
             }
         }
