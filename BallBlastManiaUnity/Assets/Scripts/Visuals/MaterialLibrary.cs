@@ -18,6 +18,11 @@ namespace BallBlastMania.Visuals
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
+        public static void SetBaseLitMaterial(Material mat)
+        {
+            if (mat != null) _baseLit = mat;
+        }
+
         private static Material GetBaseLit()
         {
             if (_baseLit != null) return _baseLit;
@@ -29,9 +34,21 @@ namespace BallBlastMania.Visuals
                 return _baseLit;
             }
 
-            Shader s = Shader.Find("Universal Render Pipeline/Lit");
-            if (s == null) s = Shader.Find("Standard");
-            _baseLit = new Material(s);
+            Shader s = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
+            if (s != null)
+            {
+                _baseLit = new Material(s);
+                return _baseLit;
+            }
+
+            // Guaranteed runtime fallback from a temporary primitive renderer
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var mr = tmp.GetComponent<MeshRenderer>();
+            _baseLit = mr != null && mr.sharedMaterial != null ? new Material(mr.sharedMaterial) : null;
+            Object.Destroy(tmp);
             return _baseLit;
         }
 

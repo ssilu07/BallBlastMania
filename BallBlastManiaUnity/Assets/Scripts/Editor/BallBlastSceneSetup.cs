@@ -12,12 +12,20 @@ namespace BallBlastMania.Editor
         [MenuItem("BallBlastMania/Setup Main 3D Scene")]
         public static void SetupMainScene()
         {
-            // Ensure TMP Essential Resources are imported if needed
-            if (!AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))
+            // Ensure TMP Essential Resources are imported from PackageCache (Unity 6 uGUI package)
+            if (!AssetDatabase.IsValidFolder("Assets/TextMesh Pro/Resources"))
             {
-                string tmpPkg = "Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage";
-                if (System.IO.File.Exists(tmpPkg))
-                    AssetDatabase.ImportPackage(tmpPkg, false);
+                string cacheDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "Library", "PackageCache");
+                if (System.IO.Directory.Exists(cacheDir))
+                {
+                    var found = System.IO.Directory.GetFiles(cacheDir, "TMP Essential Resources.unitypackage", System.IO.SearchOption.AllDirectories);
+                    if (found.Length > 0)
+                    {
+                        Debug.Log($"[BallBlastSceneSetup] Importing TMP Essential Resources from {found[0]}");
+                        AssetDatabase.ImportPackage(found[0], false);
+                        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                    }
+                }
             }
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -85,9 +93,21 @@ namespace BallBlastMania.Editor
             vol.priority = 1;
             vol.sharedProfile = profile;
 
+            // Create serialized URP Lit base material so WebGL/Mobile never strips the shader
+            string matPath = "Assets/Settings/BaseURPLit.mat";
+            var baseMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (baseMat == null)
+            {
+                var urpShader = Shader.Find("Universal Render Pipeline/Lit");
+                baseMat = new Material(urpShader);
+                AssetDatabase.CreateAsset(baseMat, matPath);
+                AssetDatabase.SaveAssets();
+            }
+
             // Bootstrapper
             var bootGo = new GameObject("GameBootstrap");
-            bootGo.AddComponent<GameBootstrap>();
+            var boot = bootGo.AddComponent<GameBootstrap>();
+            boot.baseLitMaterial = baseMat;
 
             // Save Scene & Register in Build Settings
             if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
@@ -103,6 +123,38 @@ namespace BallBlastMania.Editor
 
             AssetDatabase.SaveAssets();
             Debug.Log("[BallBlastSceneSetup] MainGame.unity created and configured successfully!");
+        }
+
+        [MenuItem("BallBlastMania/Build WebGL")]
+        public static void BuildWebGL()
+        {
+            SetupMainScene();
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.runInBackground = true;
+
+            string outDir = "Builds/WebGL";
+            if (!System.IO.Directory.Exists(outDir))
+                System.IO.Directory.CreateDirectory(outDir);
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/MainGame.unity" },
+                locationPathName = outDir,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None
+            };
+
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            {
+                Debug.LogError($"[BallBlastSceneSetup] WebGL Build FAILED: {report.summary.result} ({report.summary.totalErrors} errors)");
+                EditorApplication.Exit(1);
+            }
+            else
+            {
+                Debug.Log($"[BallBlastSceneSetup] WebGL Build SUCCEEDED in {report.summary.totalTime.TotalSeconds:0.0}s -> {outDir}");
+            }
         }
     }
 }

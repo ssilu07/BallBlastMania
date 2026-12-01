@@ -13,12 +13,17 @@ namespace BallBlastMania
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
+        [Header("Serialized URP Base Material (prevents WebGL shader stripping)")]
+        public Material baseLitMaterial;
+
         [Header("Optional Custom 3D Cannon Prefab (from Drive reference)")]
         public GameObject customCannonPrefab;
 
         private void Awake()
         {
             Application.targetFrameRate = 60;
+            if (baseLitMaterial != null)
+                MaterialLibrary.SetBaseLitMaterial(baseLitMaterial);
 
             Camera mainCam = Camera.main;
             if (mainCam == null)
