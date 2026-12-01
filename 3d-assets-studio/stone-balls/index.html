@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ball Blast Mania — 3D Stone Balls Studio (.GLB)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pill-bg: rgba(13, 19, 33, 0.86);
+      --pill-border: rgba(255, 255, 255, 0.14);
+      --pill-hover: rgba(30, 41, 59, 0.96);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --shadow-soft: 0 12px 34px rgba(0, 0, 0, 0.5);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b1120; color: var(--text-primary);
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    .hud-top-bar {
+      position: fixed; top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 10px 14px; z-index: 20; pointer-events: none;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 9px 15px; border-radius: 999px;
+      background: var(--pill-bg); border: 1px solid var(--pill-border);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      pointer-events: auto;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+
+    .top-controls { display: flex; flex-wrap: wrap; gap: 7px; pointer-events: auto; }
+    .pill-btn {
+      appearance: none; border: 1px solid var(--pill-border);
+      background: var(--pill-bg); color: var(--text-primary);
+      padding: 8px 13px; border-radius: 999px; font-family: inherit;
+      font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      transition: all 0.16s ease;
+    }
+    .pill-btn:hover { background: var(--pill-hover); transform: translateY(-1px); }
+    .pill-btn.active { background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: transparent; color: #fff; }
+    .pill-btn.nav { background: rgba(0, 180, 216, 0.18); border-color: rgba(0, 212, 255, 0.45); color: #7dd3fc; }
+
+    .bottom-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 8px 10px; padding: 9px 15px; border-radius: 16px;
+      background: var(--pill-bg); border: 1px solid var(--pill-border);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      z-index: 20; width: max-content; max-width: calc(100vw - 24px);
+    }
+    .dock-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .dock-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+    .dock-divider { width: 1px; height: 22px; background: var(--pill-border); }
+
+    .mini-btn {
+      appearance: none; border: 1px solid var(--pill-border);
+      background: rgba(255, 255, 255, 0.06); color: var(--text-primary);
+      padding: 6px 12px; border-radius: 9px; font-family: inherit;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+    }
+    .mini-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .mini-btn.active { background: #ea580c; border-color: transparent; color: #fff; }
+    .mini-btn.export { background: linear-gradient(135deg, #10b981, #059669); border-color: transparent; color: #fff; font-weight: 700; }
+
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: #0f172a; color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; border: 1px solid rgba(245, 158, 11, 0.45);
+      opacity: 0; pointer-events: none; transition: all 0.24s ease; z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top-bar">
+    <div class="status-badge">
+      <span class="status-dot"></span>
+      <span id="asset-title">3D Stone Balls Studio · All 4 Boulders</span>
+    </div>
+
+    <div class="top-controls">
+      <button class="pill-btn active" data-ball="all">All 4 Stones</button>
+      <button class="pill-btn" data-ball="classic">Painted Stone</button>
+      <button class="pill-btn" data-ball="armored">Armored Granite</button>
+      <button class="pill-btn" data-ball="golden">Gold Ore Rock</button>
+      <button class="pill-btn" data-ball="boss">Lava Boss Stone</button>
+      <a class="pill-btn nav" href="../cannon/">Open Cannon Studio →</a>
+    </div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="dock-group">
+      <span class="dock-label">Light</span>
+      <button class="mini-btn active" data-env="dark">Showroom</button>
+      <button class="mini-btn" data-env="day">Daylight</button>
+      <button class="mini-btn" data-env="sunset">Volcanic Rim</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-group">
+      <button class="mini-btn active" id="btn-spin">Spin On</button>
+      <button class="mini-btn" id="btn-shatter">Test Rock Shatter</button>
+      <button class="mini-btn" id="btn-wireframe">Wireframe</button>
+      <button class="mini-btn" id="btn-snapshot">Snapshot PNG</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-group">
+      <button class="mini-btn export" id="btn-export-glb">Export Selected .GLB</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Ready</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // =========================================================================
+    // 1. STUDIO SCENE & PBR LIGHTING RIG
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.022);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.72;
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x1c1917, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.5);
+    keyLight.position.set(5.5, 9.5, 6.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 30;
+    const sd = 6.5;
+    keyLight.shadow.camera.left = -sd;
+    keyLight.shadow.camera.right = sd;
+    keyLight.shadow.camera.top = sd;
+    keyLight.shadow.camera.bottom = -sd;
+    keyLight.shadow.bias = -0.0003;
+    keyLight.shadow.normalBias = 0.04;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+    rimLight.position.set(-6.5, 4.5, -5.5);
+    scene.add(rimLight);
+
+    const warmBounce = new THREE.DirectionalLight(0xff7b29, 0.65);
+    warmBounce.position.set(4.0, 2.0, -5.0);
+    scene.add(warmBounce);
+
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x111a2e, roughness: 0.72, metalness: 0.14 });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(14, 28, 0x263859, 0x17233b);
+    grid.position.y = 0.003;
+    scene.add(grid);
+
+    const trackedMaterials = [];
+    function trackMat(m) { trackedMaterials.push(m); return m; }
+    function cast(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
+
+    // =========================================================================
+    // 2. PROCEDURAL STONE TEXTURES (ALBEDO + BUMP + CRACK EMISSIVE)
+    // =========================================================================
+    function createStoneTextures(baseHex, darkHex, crackHex, hasGlowingCracks, numLabel) {
+      const size = 512;
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = size; colCanvas.height = size;
+      const ctx = colCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size; bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext('2d');
+
+      const emCanvas = document.createElement('canvas');
+      emCanvas.width = size; emCanvas.height = size;
+      const ectx = emCanvas.getContext('2d');
+
+      // Base stone fill
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+      ectx.fillStyle = '#000000';
+      ectx.fillRect(0, 0, size, size);
+
+      // Multi-scale mottled rock mineral patches
+      for (let i = 0; i < 650; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 4 + Math.random() * 24;
+        const dark = Math.random() > 0.45;
+        ctx.fillStyle = dark ? darkHex : 'rgba(255,255,255,0.09)';
+        ctx.globalAlpha = dark ? 0.16 : 0.11;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        const bv = dark ? 95 : 165;
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.globalAlpha = 0.22;
+        bctx.beginPath();
+        bctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
+        bctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      bctx.globalAlpha = 1;
+
+      // Fine granite grain speckles
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const s = 1 + Math.random() * 2.5;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.12)';
+        ctx.fillRect(x, y, s, s);
+        bctx.fillStyle = Math.random() > 0.5 ? '#555' : '#bbb';
+        bctx.fillRect(x, y, s, s);
+      }
+
+      // Carved stone cracks & glowing magma/ore veins
+      for (let c = 0; c < 14; c++) {
+        let cx = Math.random() * size;
+        let cy = Math.random() * size;
+        ctx.beginPath();
+        bctx.beginPath();
+        ectx.beginPath();
+        ctx.moveTo(cx, cy);
+        bctx.moveTo(cx, cy);
+        ectx.moveTo(cx, cy);
+        for (let step = 0; step < 6; step++) {
+          cx += (Math.random() - 0.5) * 68;
+          cy += (Math.random() - 0.5) * 68;
+          ctx.lineTo(cx, cy);
+          bctx.lineTo(cx, cy);
+          ectx.lineTo(cx, cy);
+        }
+        ctx.strokeStyle = hasGlowingCracks ? crackHex : 'rgba(10,12,18,0.45)';
+        ctx.lineWidth = hasGlowingCracks ? 3.5 : 2.2;
+        ctx.stroke();
+
+        bctx.strokeStyle = '#181818';
+        bctx.lineWidth = 5;
+        bctx.stroke();
+
+        if (hasGlowingCracks) {
+          ectx.strokeStyle = crackHex;
+          ectx.lineWidth = 4.2;
+          ectx.stroke();
+        }
+      }
+
+      // Crisp chiseled number on front face
+      if (numLabel) {
+        ctx.save();
+        ctx.font = '800 96px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = 'rgba(10,14,22,0.75)';
+        ctx.strokeText(numLabel, size * 0.5, size * 0.5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(numLabel, size * 0.5, size * 0.5);
+        ctx.restore();
+      }
+
+      const map = new THREE.CanvasTexture(colCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      const emissiveMap = hasGlowingCracks ? new THREE.CanvasTexture(emCanvas) : null;
+      if (emissiveMap) emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      return { map, bumpMap, emissiveMap };
+    }
+
+    // =========================================================================
+    // 3. SCULPTED SMOOTH-CHISELED 3D STONE GEOMETRY
+    // =========================================================================
+    function createSculptedStoneGeometry(radius, seed = 1, roughnessAmp = 0.085, facets = 3) {
+      // Smooth subdivided icosahedron deformed with organic multi-octave rock noise
+      const geo = new THREE.IcosahedronGeometry(radius, facets);
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n = v.clone().normalize();
+
+        // Smooth multi-frequency rock ridges & gentle chiseled flats
+        const f1 = Math.sin(n.x * 3.1 + seed) * Math.cos(n.y * 2.9 - seed * 0.7) * Math.sin(n.z * 3.3 + seed * 1.3);
+        const f2 = Math.sin(n.x * 6.4 - seed * 1.2) * Math.sin(n.y * 5.8 + seed) * Math.cos(n.z * 6.1);
+        const ridge = 1.0 - Math.abs(Math.sin(n.x * 4.2 + n.y * 3.6 + seed));
+
+        // Keep front number zone slightly flatter & cleaner for readability
+        const frontMask = Math.max(0, n.z);
+        const flatten = 1.0 - frontMask * 0.45;
+
+        const disp = (f1 * 0.55 + f2 * 0.22 + (ridge - 0.5) * 0.28) * roughnessAmp * flatten;
+        v.multiplyScalar(1.0 + disp);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // =========================================================================
+    // 4. BUILD THE 4 DISTINCT 3D STONE BALLS
+    // =========================================================================
+    function buildStoneBall(type) {
+      const grp = new THREE.Group();
+      grp.name = `StoneBall3D_${type}`;
+
+      if (type === 'classic') {
+        const radius = 0.78;
+        const tex = createStoneTextures('#d94848', '#5c1414', '#ff7675', false, '24');
+        const mat = trackMat(new THREE.MeshStandardMaterial({
+          map: tex.map, bumpMap: tex.bumpMap, bumpScale: 0.045,
+          roughness: 0.68, metalness: 0.08
+        }));
+        const rock = cast(new THREE.Mesh(createSculptedStoneGeometry(radius, 1.4, 0.075, 4), mat));
+        rock.rotation.y = -Math.PI / 2;
+        grp.add(rock);
+
+        // Embedded smooth river-pebble nodules for tactile 3D silhouette
+        const pebbleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb83232, roughness: 0.75, metalness: 0.06 }));
+        [[0.58, 0.42, -0.25], [-0.55, 0.35, -0.30], [0.35, -0.52, -0.35]].forEach(([x,y,z]) => {
+          const p = cast(new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 1), pebbleMat));
+          p.position.set(x, y, z);
+          grp.add(p);
+        });
+      }
+      else if (type === 'armored') {
+        const radius = 0.78;
+        const tex = createStoneTextures('#4b5563', '#1f2937', '#38bdf8', true, '45');
+        const mat = trackMat(new THREE.MeshStandardMaterial({
+          map: tex.map, bumpMap: tex.bumpMap, bumpScale: 0.06,
+          emissive: new THREE.Color(0x38bdf8), emissiveMap: tex.emissiveMap, emissiveIntensity: 1.4,
+          roughness: 0.72, metalness: 0.25
+        }));
+        const rock = cast(new THREE.Mesh(createSculptedStoneGeometry(radius, 3.2, 0.09, 4), mat));
+        rock.rotation.y = -Math.PI / 2;
+        grp.add(rock);
+
+        // Forged iron armored bands bolted around the stone
+        const ironMat = trackMat(new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.28, clearcoat: 0.4 }));
+        const band1 = cast(new THREE.Mesh(new THREE.TorusGeometry(radius * 1.03, 0.07, 16, 48), ironMat));
+        band1.rotation.x = Math.PI * 0.42;
+        grp.add(band1);
+        const band2 = cast(new THREE.Mesh(new THREE.TorusGeometry(radius * 1.04, 0.055, 16, 48), ironMat));
+        band2.rotation.y = Math.PI * 0.46;
+        band2.rotation.x = Math.PI * 0.15;
+        grp.add(band2);
+      }
+      else if (type === 'golden') {
+        const radius = 0.76;
+        const tex = createStoneTextures('#4a3c28', '#1c150c', '#ffd700', true, '3X');
+        const mat = trackMat(new THREE.MeshStandardMaterial({
+          map: tex.map, bumpMap: tex.bumpMap, bumpScale: 0.065,
+          emissive: new THREE.Color(0xffb703), emissiveMap: tex.emissiveMap, emissiveIntensity: 1.5,
+          roughness: 0.62, metalness: 0.35
+        }));
+        const rock = cast(new THREE.Mesh(createSculptedStoneGeometry(radius, 5.1, 0.095, 4), mat));
+        rock.rotation.y = -Math.PI / 2;
+        grp.add(rock);
+
+        // Protruding 3D Gold Crystal Ore Nuggets embedded in the rock!
+        const goldMat = trackMat(new THREE.MeshPhysicalMaterial({
+          color: 0xffd700, emissive: 0xffa000, emissiveIntensity: 0.35,
+          metalness: 0.94, roughness: 0.14, clearcoat: 0.9
+        }));
+        const orePos = [
+          [0.58, 0.45, 0.12], [-0.60, 0.38, 0.18], [0.42, -0.52, 0.25],
+          [-0.45, -0.48, -0.25], [0.05, 0.68, -0.18], [0.65, -0.10, -0.30]
+        ];
+        orePos.forEach(([x,y,z]) => {
+          const crystal = cast(new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), goldMat));
+          crystal.position.set(x, y, z);
+          crystal.lookAt(x * 2, y * 2, z * 2);
+          crystal.scale.set(0.9, 0.9, 1.45);
+          grp.add(crystal);
+        });
+      }
+      else if (type === 'boss') {
+        const radius = 0.92;
+        const tex = createStoneTextures('#231d2b', '#0d0914', '#ff4d00', true, '99');
+        const mat = trackMat(new THREE.MeshStandardMaterial({
+          map: tex.map, bumpMap: tex.bumpMap, bumpScale: 0.08,
+          emissive: new THREE.Color(0xff4500), emissiveMap: tex.emissiveMap, emissiveIntensity: 2.4,
+          roughness: 0.74, metalness: 0.22
+        }));
+        const rock = cast(new THREE.Mesh(createSculptedStoneGeometry(radius, 7.7, 0.11, 4), mat));
+        rock.rotation.y = -Math.PI / 2;
+        grp.add(rock);
+
+        // Forged Gold-Iron Boss Crown perched on top of obsidian meteor
+        const crownMat = trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, metalness: 0.92, roughness: 0.2, clearcoat: 0.7 }));
+        const crownBase = cast(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 16, 36), crownMat));
+        crownBase.rotation.x = Math.PI / 2;
+        crownBase.position.y = radius * 0.95;
+        grp.add(crownBase);
+
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const spike = cast(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 6), crownMat));
+          spike.position.set(Math.cos(a) * 0.39, radius * 1.16, Math.sin(a) * 0.39);
+          spike.rotation.z = -Math.cos(a) * 0.24;
+          spike.rotation.x = Math.sin(a) * 0.24;
+          grp.add(spike);
+        }
+      }
+
+      return grp;
+    }
+
+    const ballsRoot = new THREE.Group();
+    scene.add(ballsRoot);
+
+    const stones = {
+      classic: buildStoneBall('classic'),
+      armored: buildStoneBall('armored'),
+      golden:  buildStoneBall('golden'),
+      boss:    buildStoneBall('boss')
+    };
+
+    const layoutAll = {
+      classic: new THREE.Vector3(-2.7, 1.15, 0.3),
+      armored: new THREE.Vector3(-0.9, 1.15, -0.2),
+      golden:  new THREE.Vector3(0.95, 1.15, -0.2),
+      boss:    new THREE.Vector3(2.85, 1.30, 0.2)
+    };
+
+    Object.entries(stones).forEach(([k, mesh]) => {
+      mesh.position.copy(layoutAll[k]);
+      ballsRoot.add(mesh);
+    });
+
+    // Shatter chunks preview
+    const shatterGroup = new THREE.Group();
+    scene.add(shatterGroup);
+    let shards = [];
+
+    function triggerRockShatter() {
+      shards.forEach(s => shatterGroup.remove(s.mesh));
+      shards = [];
+
+      const activeKey = selectedBall === 'all' ? 'classic' : selectedBall;
+      const origin = stones[activeKey].position.clone();
+      const palette = activeKey === 'boss' ? [0x2a1f36, 0xff4500, 0xf59e0b]
+        : activeKey === 'golden' ? [0x4a3c28, 0xffd700, 0xffa000]
+        : activeKey === 'armored' ? [0x4b5563, 0x94a3b8, 0x38bdf8]
+        : [0xd94848, 0x8f2424, 0xfca5a5];
+
+      for (let i = 0; i < 28; i++) {
+        const col = palette[i % palette.length];
+        const isGlow = i % 5 === 0;
+        const mat = new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: isGlow ? col : 0x000000,
+          emissiveIntensity: isGlow ? 1.8 : 0,
+          roughness: 0.75, metalness: 0.15
+        });
+        const chunk = cast(new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + Math.random() * 0.13, 0), mat));
+        chunk.scale.set(1 + Math.random() * 0.5, 0.7 + Math.random() * 0.5, 0.8 + Math.random() * 0.6);
+        chunk.position.copy(origin);
+        shatterGroup.add(chunk);
+
+        const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.25, Math.random() - 0.5).normalize();
+        shards.push({
+          mesh: chunk,
+          vel: dir.multiplyScalar(3.2 + Math.random() * 4.5),
+          spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9),
+          life: 1.5
+        });
+      }
+      showToast('3D Stone Shatter Preview!');
+    }
+
+    // =========================================================================
+    // 5. CONTROLS, SELECTION & .GLB EXPORT
+    // =========================================================================
+    let selectedBall = 'all';
+    let autoSpin = true;
+    let isWireframe = false;
+
+    function selectBall(key) {
+      selectedBall = key;
+      Object.entries(stones).forEach(([k, mesh]) => {
+        if (key === 'all') {
+          mesh.visible = true;
+          mesh.position.copy(layoutAll[k]);
+        } else {
+          mesh.visible = (k === key);
+          mesh.position.set(0, k === 'boss' ? 1.35 : 1.18, 0);
+        }
+      });
+
+      const titles = {
+        all: '3D Stone Balls Studio · All 4 Boulders',
+        classic: '3D Stone Ball · Painted Boulder',
+        armored: '3D Stone Ball · Armored Granite',
+        golden: '3D Stone Ball · Gold Ore Meteor',
+        boss: '3D Stone Ball · Lava Boss Titan'
+      };
+      document.getElementById('asset-title').textContent = titles[key];
+
+      const dist = key === 'all' ? 7.2 : 3.6;
+      controls.target.set(0, 1.2, 0);
+      camera.position.set(dist * 0.45, 2.2, dist);
+      controls.update();
+    }
+
+    selectBall('all');
+
+    document.querySelectorAll('[data-ball]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-ball]').forEach(b => b.classList.toggle('active', b === btn));
+        selectBall(btn.dataset.ball);
+      });
+    });
+
+    document.querySelectorAll('[data-env]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-env]').forEach(b => b.classList.toggle('active', b === btn));
+        const env = btn.dataset.env;
+        if (env === 'day') {
+          scene.background.set(0xc7ddf0); scene.fog.color.set(0xc7ddf0); floorMat.color.set(0x7c8fa6);
+        } else if (env === 'sunset') {
+          scene.background.set(0x1f1116); scene.fog.color.set(0x1f1116); floorMat.color.set(0x211216);
+        } else {
+          scene.background.set(0x0b1120); scene.fog.color.set(0x0b1120); floorMat.color.set(0x111a2e);
+        }
+      });
+    });
+
+    document.getElementById('btn-spin').addEventListener('click', (e) => {
+      autoSpin = !autoSpin;
+      e.currentTarget.classList.toggle('active', autoSpin);
+      e.currentTarget.textContent = autoSpin ? 'Spin On' : 'Spin Off';
+    });
+
+    document.getElementById('btn-shatter').addEventListener('click', triggerRockShatter);
+
+    document.getElementById('btn-wireframe').addEventListener('click', (e) => {
+      isWireframe = !isWireframe;
+      trackedMaterials.forEach(m => { m.wireframe = isWireframe; });
+      e.currentTarget.classList.toggle('active', isWireframe);
+    });
+
+    document.getElementById('btn-snapshot').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a');
+      a.download = `ballblast-stone-${selectedBall}.png`;
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+      showToast('PNG Snapshot saved!');
+    });
+
+    document.getElementById('btn-export-glb').addEventListener('click', () => {
+      const target = selectedBall === 'all' ? ballsRoot : stones[selectedBall];
+      const fname = `ballblast-stone-${selectedBall}.glb`;
+      showToast(`Exporting ${fname}...`);
+      new GLTFExporter().parse(
+        target,
+        (res) => {
+          const url = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
+          const a = document.createElement('a');
+          a.download = fname;
+          a.href = url;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(`${fname} exported!`);
+        },
+        (err) => { console.error(err); showToast('Export failed'); },
+        { binary: true }
+      );
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      Object.entries(stones).forEach(([k, mesh], idx) => {
+        if (!mesh.visible) return;
+        if (autoSpin) mesh.rotation.y += dt * 0.55;
+        const baseY = selectedBall === 'all' ? layoutAll[k].y : (k === 'boss' ? 1.35 : 1.18);
+        mesh.position.y = baseY + Math.sin(t * 2.0 + idx * 1.4) * 0.10;
+      });
+
+      for (let i = shards.length - 1; i >= 0; i--) {
+        const s = shards[i];
+        s.life -= dt;
+        if (s.life <= 0) { shatterGroup.remove(s.mesh); shards.splice(i, 1); continue; }
+        s.vel.y -= 12.5 * dt;
+        s.mesh.position.addScaledVector(s.vel, dt);
+        if (s.mesh.position.y < 0.12) { s.mesh.position.y = 0.12; s.vel.y = Math.abs(s.vel.y) * 0.42; s.vel.x *= 0.72; }
+        s.mesh.rotation.x += s.spin.x * dt;
+        s.mesh.rotation.y += s.spin.y * dt;
+        s.mesh.scale.setScalar(Math.max(0.01, s.life / 1.5));
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

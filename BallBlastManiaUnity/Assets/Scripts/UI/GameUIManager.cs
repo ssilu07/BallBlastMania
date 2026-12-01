@@ -135,7 +135,7 @@ namespace BallBlastMania.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.55f;
+            scaler.matchWidthOrHeight = 1.0f;
 
             go.AddComponent<GraphicRaycaster>();
             _root = go.GetComponent<RectTransform>();
@@ -151,37 +151,37 @@ namespace BallBlastMania.UI
             _menuCoinsText = CreateText("CoinsVal", topBar.transform, "● 0", 40, AccentCyan, TextAlignmentOptions.Right, new Vector2(240f, 0f), new Vector2(360f, 70f));
 
             // Title Banner
-            CreateText("GameTitle", _menuPanel.transform, "BALL BLAST\n<color=#00D4FF>MANIA 3D</color>", 88, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 520f), new Vector2(960f, 240f));
-            _menuCannonBadge = CreateText("CannonBadge", _menuPanel.transform, "EQUIPPED: CLASSIC", 32, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 365f), new Vector2(700f, 54f));
+            CreateText("GameTitle", _menuPanel.transform, "BALL BLAST\n<color=#00D4FF>MANIA 3D</color>", 82, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 595f), new Vector2(960f, 220f));
+            _menuCannonBadge = CreateText("CannonBadge", _menuPanel.transform, "EQUIPPED: CLASSIC", 32, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 445f), new Vector2(700f, 54f));
 
             // Daily Reward Pill
-            _dailyRewardBtn = CreateButton("DailyRewardBtn", _menuPanel.transform, "CLAIM DAILY REWARD", AccentGold, new Color(0.08f, 0.1f, 0.16f), new Vector2(0f, -250f), new Vector2(560f, 88f), () =>
+            _dailyRewardBtn = CreateButton("DailyRewardBtn", _menuPanel.transform, "CLAIM DAILY REWARD", AccentGold, new Color(0.08f, 0.1f, 0.16f), new Vector2(0f, -355f), new Vector2(560f, 84f), () =>
             {
                 int reward = SaveManager.ClaimDailyReward();
                 if (reward > 0) RefreshMenuData();
             }, out _dailyRewardLabel);
 
             // Big Play CTA
-            CreateButton("PlayBtn", _menuPanel.transform, "PLAY LEVEL 1", AccentGreen, new Color(0.04f, 0.12f, 0.08f), new Vector2(0f, -410f), new Vector2(760f, 150f), () =>
+            CreateButton("PlayBtn", _menuPanel.transform, "PLAY LEVEL 1", AccentGreen, new Color(0.04f, 0.12f, 0.08f), new Vector2(0f, -500f), new Vector2(760f, 142f), () =>
             {
                 _game.StartLevel(SaveManager.CurrentLevel, SaveManager.SelectedCannon);
-            }, out _menuPlayLabel, 54);
+            }, out _menuPlayLabel, 52);
 
             // Bottom Navigation Dock
-            CreateButton("LevelsBtn", _menuPanel.transform, "LEVELS", CardBg, Color.white, new Vector2(-265f, -620f), new Vector2(240f, 110f), () =>
+            CreateButton("LevelsBtn", _menuPanel.transform, "LEVELS", CardBg, Color.white, new Vector2(-265f, -685f), new Vector2(240f, 108f), () =>
             {
                 RefreshLevelsGrid();
                 _game.SetScreenState(AppScreenState.LevelSelect);
             }, out _, 32);
 
-            CreateButton("CannonsBtn", _menuPanel.transform, "CANNONS", AccentCyan, new Color(0.05f, 0.1f, 0.18f), new Vector2(0f, -620f), new Vector2(260f, 110f), () =>
+            CreateButton("CannonsBtn", _menuPanel.transform, "CANNONS", AccentCyan, new Color(0.05f, 0.1f, 0.18f), new Vector2(0f, -685f), new Vector2(260f, 108f), () =>
             {
                 _previewCannon = SaveManager.SelectedCannon;
                 RefreshHangar();
                 _game.SetScreenState(AppScreenState.Cannons);
             }, out _, 32);
 
-            CreateButton("SettingsBtn", _menuPanel.transform, "SETTINGS", CardBg, Color.white, new Vector2(265f, -620f), new Vector2(240f, 110f), () =>
+            CreateButton("SettingsBtn", _menuPanel.transform, "SETTINGS", CardBg, Color.white, new Vector2(265f, -685f), new Vector2(240f, 108f), () =>
             {
                 RefreshSettings();
                 _game.SetScreenState(AppScreenState.Settings);
@@ -564,7 +564,8 @@ namespace BallBlastMania.UI
             if (_game == null || _game.ScreenState != AppScreenState.Playing) return;
 
             var cfg = _game.CurrentLevelConfig;
-            _hudLevelText.text = $"LVL {cfg.LevelNumber} • {LevelDatabase.GetLevelTypeBadge(cfg.LevelType)}";
+            string diffTag = _game.CurrentDifficulty.Label().ToUpper();
+            _hudLevelText.text = $"LVL {cfg.LevelNumber} • {diffTag} • {LevelDatabase.GetLevelTypeBadge(cfg.LevelType)}";
             _hudScoreText.text = _game.Score.ToString("N0");
             _hudCoinsText.text = $"● {_game.CoinsCollected}";
             _hudProgressFill.fillAmount = _game.LevelProgress;

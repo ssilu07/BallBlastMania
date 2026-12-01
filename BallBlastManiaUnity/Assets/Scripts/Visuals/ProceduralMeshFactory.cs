@@ -4,25 +4,203 @@ using UnityEngine;
 namespace BallBlastMania.Visuals
 {
     /// <summary>
-    /// Generates crisp, stylized 3D meshes at runtime (faceted geodesic spheres,
-    /// crystal fracture shards, torus rings, beveled blocks, coins) with flat-shaded
-    /// normals so every face catches specular highlights and rim lighting.
+    /// Generates sculpted 3D meshes and procedural stone/metal textures matching
+    /// our approved 3D Cannon Studio & 3D Stone Balls Studio designs:
+    /// - Sculpted organic 3D Stone Boulder meshes (4 variations)
+    /// - Smooth Lathe-turned flared 3D Cannon Barrel mesh
+    /// - Jagged 3D Rock Shatter Chunk mesh
+    /// - Torus rings, beveled blocks, coins, and procedural stone grain/crack Texture2Ds
     /// </summary>
     public static class ProceduralMeshFactory
     {
         private static Mesh _facetedSphere;
+        private static Mesh[] _stoneBoulders;
+        private static Mesh _latheBarrel;
         private static Mesh _shardMesh;
         private static Mesh _torusMesh;
         private static Mesh _coinMesh;
         private static Mesh _beveledBlockMesh;
         private static Mesh _octahedronMesh;
+        private static Mesh _coneMesh;
+
+        private static readonly Dictionary<string, Texture2D> StoneTexCache = new();
 
         public static Mesh FacetedSphere => _facetedSphere ??= CreateIcosphere(subdivisions: 2, flatShaded: true);
-        public static Mesh ShardMesh => _shardMesh ??= CreateCrystalShard();
-        public static Mesh TorusMesh => _torusMesh ??= CreateTorus(1.0f, 0.08f, 32, 12);
+        public static Mesh LatheCannonBarrel => _latheBarrel ??= CreateLatheCannonBarrel();
+        public static Mesh ShardMesh => _shardMesh ??= CreateRockChunkShard();
+        public static Mesh TorusMesh => _torusMesh ??= CreateTorus(1.0f, 0.085f, 32, 14);
         public static Mesh CoinMesh => _coinMesh ??= CreateCylinderMesh(0.24f, 0.07f, 18);
-        public static Mesh BeveledBlockMesh => _beveledBlockMesh ??= CreateBeveledCube(0.08f);
+        public static Mesh BeveledBlockMesh => _beveledBlockMesh ??= CreateBeveledCube();
         public static Mesh OctahedronMesh => _octahedronMesh ??= CreateIcosphere(subdivisions: 0, flatShaded: true);
+        public static Mesh ConeMesh => _coneMesh ??= CreateCone(0.5f, 1.0f, 12);
+
+        public static Mesh GetStoneBoulder(int variant)
+        {
+            if (_stoneBoulders == null)
+            {
+                _stoneBoulders = new[]
+                {
+                    CreateSculptedStone(1.4f, 0.075f, 3),
+                    CreateSculptedStone(3.2f, 0.090f, 3),
+                    CreateSculptedStone(5.1f, 0.095f, 3),
+                    CreateSculptedStone(7.7f, 0.105f, 3)
+                };
+            }
+            return _stoneBoulders[Mathf.Abs(variant) % _stoneBoulders.Length];
+        }
+
+        public static Texture2D GetStoneTexture(string key, Color baseColor, Color darkColor, Color crackColor, bool glowingCracks)
+        {
+            if (StoneTexCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            var pixels = new Color[size * size];
+
+            // Deterministic pseudo-random per key
+            var rng = new System.Random(key.GetHashCode());
+
+            // Base fill + mineral grain
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                float n = (float)rng.NextDouble();
+                Color c = Color.Lerp(darkColor, baseColor, 0.58f + n * 0.42f);
+                if (n > 0.92f) c = Color.Lerp(c, Color.white, 0.14f);
+                pixels[i] = c;
+            }
+
+            // Mottled rock mineral patches
+            for (int p = 0; p < 140; p++)
+            {
+                int cx = rng.Next(size);
+                int cy = rng.Next(size);
+                int rad = rng.Next(5, 18);
+                bool isDark = rng.NextDouble() > 0.42;
+                Color patchCol = isDark ? darkColor : Color.Lerp(baseColor, Color.white, 0.18f);
+                float alpha = isDark ? 0.24f : 0.15f;
+
+                for (int dy = -rad; dy <= rad; dy++)
+                {
+                    int py = (cy + dy + size) % size;
+                    for (int dx = -rad; dx <= rad; dx++)
+                    {
+                        if (dx * dx + dy * dy > rad * rad) continue;
+                        int px = (cx + dx + size) % size;
+                        int idx = py * size + px;
+                        pixels[idx] = Color.Lerp(pixels[idx], patchCol, alpha);
+                    }
+                }
+            }
+
+            // Carved stone cracks / glowing fissures
+            int crackCount = glowingCracks ? 12 : 8;
+            for (int c = 0; c < crackCount; c++)
+            {
+                float x = (float)rng.NextDouble() * size;
+                float y = (float)rng.NextDouble() * size;
+                for (int s = 0; s < 5; s++)
+                {
+                    float nx = x + (float)(rng.NextDouble() - 0.5) * 48f;
+                    float ny = y + (float)(rng.NextDouble() - 0.5) * 48f;
+                    DrawLine(pixels, size, x, y, nx, ny, glowingCracks ? crackColor : Color.Lerp(darkColor, Color.black, 0.55f), glowingCracks ? 2 : 1);
+                    x = nx; y = ny;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Repeat;
+            StoneTexCache[key] = tex;
+            return tex;
+        }
+
+        private static void DrawLine(Color[] pixels, int size, float x0, float y0, float x1, float y1, Color col, int thickness)
+        {
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(new Vector2(x0, y0), new Vector2(x1, y1))));
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                int px = ((Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)) % size) + size) % size;
+                int py = ((Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)) % size) + size) % size;
+                for (int oy = -thickness; oy <= thickness; oy++)
+                {
+                    int yy = (py + oy + size) % size;
+                    for (int ox = -thickness; ox <= thickness; ox++)
+                    {
+                        int xx = (px + ox + size) % size;
+                        pixels[yy * size + xx] = col;
+                    }
+                }
+            }
+        }
+
+        private static Mesh CreateSculptedStone(float seed, float roughnessAmp, int subdivisions)
+        {
+            var baseMesh = CreateIcosphere(subdivisions, flatShaded: true);
+            var verts = baseMesh.vertices;
+            var uvs = new Vector2[verts.Length];
+
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 n = verts[i].normalized;
+                float f1 = Mathf.Sin(n.x * 3.1f + seed) * Mathf.Cos(n.y * 2.9f - seed * 0.7f) * Mathf.Sin(n.z * 3.3f + seed * 1.3f);
+                float f2 = Mathf.Sin(n.x * 6.4f - seed * 1.2f) * Mathf.Sin(n.y * 5.8f + seed) * Mathf.Cos(n.z * 6.1f);
+                float ridge = 1.0f - Mathf.Abs(Mathf.Sin(n.x * 4.2f + n.y * 3.6f + seed));
+                float disp = (f1 * 0.55f + f2 * 0.22f + (ridge - 0.5f) * 0.28f) * roughnessAmp;
+                verts[i] = n * (1.0f + disp);
+
+                // Spherical UV mapping for procedural stone grain texture
+                float u = 0.5f + Mathf.Atan2(n.z, n.x) / (2f * Mathf.PI);
+                float v = 0.5f - Mathf.Asin(Mathf.Clamp(n.y, -1f, 1f)) / Mathf.PI;
+                uvs[i] = new Vector2(u, v);
+            }
+
+            baseMesh.name = $"SculptedStone_{seed:0.0}";
+            baseMesh.vertices = verts;
+            baseMesh.uv = uvs;
+            baseMesh.RecalculateNormals();
+            baseMesh.RecalculateBounds();
+            return baseMesh;
+        }
+
+        private static Mesh CreateLatheCannonBarrel()
+        {
+            // Exact smooth flared profile from our approved 3D Cannon Studio
+            Vector2[] profile =
+            {
+                new(0.01f, 0.00f), new(0.42f, 0.03f), new(0.49f, 0.16f),
+                new(0.47f, 0.36f), new(0.39f, 0.58f), new(0.33f, 0.84f),
+                new(0.31f, 1.04f), new(0.39f, 1.14f), new(0.39f, 1.26f),
+                new(0.28f, 1.28f), new(0.22f, 1.12f)
+            };
+            const int segs = 36;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            for (int s = 0; s <= segs; s++)
+            {
+                float a = (float)s / segs * Mathf.PI * 2f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                for (int p = 0; p < profile.Length; p++)
+                {
+                    verts.Add(new Vector3(profile[p].x * ca, profile[p].y, profile[p].x * sa));
+                }
+            }
+
+            int stride = profile.Length;
+            for (int s = 0; s < segs; s++)
+            {
+                for (int p = 0; p < stride - 1; p++)
+                {
+                    int a = s * stride + p;
+                    int b = (s + 1) * stride + p;
+                    int c = (s + 1) * stride + (p + 1);
+                    int d = s * stride + (p + 1);
+                    tris.AddRange(new[] { a, d, b, b, d, c });
+                }
+            }
+            return BuildMesh("LatheCannonBarrel", verts, tris, flatShaded: false);
+        }
 
         private static Mesh CreateIcosphere(int subdivisions, bool flatShaded)
         {
@@ -74,23 +252,41 @@ namespace BallBlastMania.Visuals
             return BuildMesh("FacetedSphere", verts, tris, flatShaded);
         }
 
-        private static Mesh CreateCrystalShard()
+        private static Mesh CreateRockChunkShard()
         {
             var verts = new List<Vector3>
             {
-                new Vector3(0f, 0.55f, 0f),
-                new Vector3(0.32f, 0.05f, 0.22f),
-                new Vector3(-0.28f, 0.08f, 0.30f),
-                new Vector3(-0.30f, -0.06f, -0.24f),
-                new Vector3(0.28f, -0.04f, -0.26f),
-                new Vector3(0.04f, -0.45f, 0.02f)
+                new(0.05f, 0.52f, -0.04f),
+                new(0.42f, 0.10f, 0.24f),
+                new(-0.34f, 0.14f, 0.36f),
+                new(-0.38f, -0.08f, -0.28f),
+                new(0.32f, -0.10f, -0.34f),
+                new(0.02f, -0.44f, 0.06f)
             };
             var tris = new List<int>
             {
                 0,1,2, 0,2,3, 0,3,4, 0,4,1,
                 5,2,1, 5,3,2, 5,4,3, 5,1,4
             };
-            return BuildMesh("CrystalShard", verts, tris, true);
+            return BuildMesh("RockChunkShard", verts, tris, true);
+        }
+
+        private static Mesh CreateCone(float radius, float height, int segs)
+        {
+            var verts = new List<Vector3> { new(0, height * 0.5f, 0), new(0, -height * 0.5f, 0) };
+            var tris = new List<int>();
+            for (int i = 0; i < segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * radius, -height * 0.5f, Mathf.Sin(a) * radius));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int cur = 2 + i;
+                int nxt = 2 + (i + 1) % segs;
+                tris.AddRange(new[] { 0, nxt, cur, 1, cur, nxt });
+            }
+            return BuildMesh("CrownSpike", verts, tris, true);
         }
 
         private static Mesh CreateTorus(float majorR, float minorR, int radialSegs, int tubeSegs)
@@ -106,10 +302,7 @@ namespace BallBlastMania.Visuals
                 {
                     float v = (float)j / tubeSegs * Mathf.PI * 2f;
                     float cv = Mathf.Cos(v), sv = Mathf.Sin(v);
-                    float x = (majorR + minorR * cv) * cu;
-                    float y = (majorR + minorR * cv) * su;
-                    float z = minorR * sv;
-                    verts.Add(new Vector3(x, y, z));
+                    verts.Add(new Vector3((majorR + minorR * cv) * cu, (majorR + minorR * cv) * su, minorR * sv));
                 }
             }
 
@@ -130,53 +323,25 @@ namespace BallBlastMania.Visuals
 
         private static Mesh CreateCylinderMesh(float radius, float thickness, int segs)
         {
-            var verts = new List<Vector3> { new Vector3(0, 0, -thickness * 0.5f), new Vector3(0, 0, thickness * 0.5f) };
+            var verts = new List<Vector3> { new(0, 0, -thickness * 0.5f), new(0, 0, thickness * 0.5f) };
             var tris = new List<int>();
-
             for (int i = 0; i < segs; i++)
             {
                 float a = (float)i / segs * Mathf.PI * 2f;
-                float x = Mathf.Cos(a) * radius;
-                float y = Mathf.Sin(a) * radius;
-                verts.Add(new Vector3(x, y, -thickness * 0.5f));
-                verts.Add(new Vector3(x, y, thickness * 0.5f));
+                verts.Add(new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, -thickness * 0.5f));
+                verts.Add(new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, thickness * 0.5f));
             }
-
             for (int i = 0; i < segs; i++)
             {
                 int next = (i + 1) % segs;
-                int f0 = 2 + i * 2;
-                int b0 = f0 + 1;
-                int f1 = 2 + next * 2;
-                int b1 = f1 + 1;
-
-                tris.AddRange(new[] { 0, f1, f0 });
-                tris.AddRange(new[] { 1, b0, b1 });
-                tris.AddRange(new[] { f0, f1, b0, f1, b1, b0 });
+                int f0 = 2 + i * 2, b0 = f0 + 1, f1 = 2 + next * 2, b1 = f1 + 1;
+                tris.AddRange(new[] { 0, f1, f0, 1, b0, b1, f0, f1, b0, f1, b1, b0 });
             }
             return BuildMesh("CoinDisc", verts, tris, true);
         }
 
-        private static Mesh CreateBeveledCube(float bevel)
+        private static Mesh CreateBeveledCube()
         {
-            // Clean chamfered-feel cube using inset faces
-            float o = 0.5f;
-            float b = o - bevel;
-            var verts = new List<Vector3>
-            {
-                // Front face
-                new(-b,-b,-o), new(b,-b,-o), new(b,b,-o), new(-b,b,-o),
-                // Back face
-                new(-b,-b,o), new(b,-b,o), new(b,b,o), new(-b,b,o),
-                // Mid corners
-                new(-o,-b,-b), new(o,-b,-b), new(o,b,-b), new(-o,b,-b),
-                new(-o,-b,b), new(o,-b,b), new(o,b,b), new(-o,b,b),
-                // Top/Bottom inset
-                new(-b,o,-b), new(b,o,-b), new(b,o,b), new(-b,o,b),
-                new(-b,-o,-b), new(b,-o,-b), new(b,-o,b), new(-b,-o,b)
-            };
-
-            // Fallback to clean flat-shaded unit cube with crisp beveled look
             var cVerts = new List<Vector3>
             {
                 new(-0.5f,-0.5f,-0.5f), new(0.5f,-0.5f,-0.5f), new(0.5f,0.5f,-0.5f), new(-0.5f,0.5f,-0.5f),
@@ -184,12 +349,8 @@ namespace BallBlastMania.Visuals
             };
             var cTris = new List<int>
             {
-                0,2,1, 0,3,2, // front
-                5,7,4, 5,6,7, // back
-                4,3,0, 4,7,3, // left
-                1,6,5, 1,2,6, // right
-                3,6,2, 3,7,6, // top
-                4,1,5, 4,0,1  // bottom
+                0,2,1, 0,3,2, 5,7,4, 5,6,7, 4,3,0, 4,7,3,
+                1,6,5, 1,2,6, 3,6,2, 3,7,6, 4,1,5, 4,0,1
             };
             return BuildMesh("BeveledBlock", cVerts, cTris, true);
         }

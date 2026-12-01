@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ball Blast Mania — 3D Cannon Studio (.GLB)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pill-bg: rgba(13, 19, 33, 0.86);
+      --pill-border: rgba(255, 255, 255, 0.14);
+      --pill-hover: rgba(30, 41, 59, 0.96);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --shadow-soft: 0 12px 34px rgba(0, 0, 0, 0.5);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b1120; color: var(--text-primary);
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    .hud-top-bar {
+      position: fixed; top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 10px 14px; z-index: 20; pointer-events: none;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 9px 15px; border-radius: 999px;
+      background: var(--pill-bg); border: 1px solid var(--pill-border);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      pointer-events: auto;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+
+    .top-controls { display: flex; flex-wrap: wrap; gap: 7px; pointer-events: auto; }
+    .pill-btn {
+      appearance: none; border: 1px solid var(--pill-border);
+      background: var(--pill-bg); color: var(--text-primary);
+      padding: 8px 13px; border-radius: 999px; font-family: inherit;
+      font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      transition: all 0.16s ease;
+    }
+    .pill-btn:hover { background: var(--pill-hover); transform: translateY(-1px); }
+    .pill-btn.active { background: linear-gradient(135deg, #00b4d8, #0077b6); border-color: transparent; color: #fff; }
+    .pill-btn.nav { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+    .skin-rail {
+      position: fixed; right: 16px; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 10px; border-radius: 16px;
+      background: var(--pill-bg); border: 1px solid var(--pill-border);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      z-index: 20;
+    }
+    .skin-label { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-secondary); text-align: center; }
+    .skin-dot {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.22); transition: transform 0.16s ease, border-color 0.16s ease;
+      margin: 0 auto;
+    }
+    .skin-dot:hover { transform: scale(1.15); }
+    .skin-dot.active { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 12px rgba(255,255,255,0.65); }
+
+    .bottom-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 8px 10px; padding: 9px 15px; border-radius: 16px;
+      background: var(--pill-bg); border: 1px solid var(--pill-border);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-soft);
+      z-index: 20; width: max-content; max-width: calc(100vw - 24px);
+    }
+    .dock-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .dock-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+    .dock-divider { width: 1px; height: 22px; background: var(--pill-border); }
+
+    .mini-btn {
+      appearance: none; border: 1px solid var(--pill-border);
+      background: rgba(255, 255, 255, 0.06); color: var(--text-primary);
+      padding: 6px 12px; border-radius: 9px; font-family: inherit;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+    }
+    .mini-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .mini-btn.active { background: #ea580c; border-color: transparent; color: #fff; }
+    .mini-btn.export { background: linear-gradient(135deg, #10b981, #059669); border-color: transparent; color: #fff; font-weight: 700; }
+
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: #0f172a; color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; border: 1px solid rgba(0, 212, 255, 0.45);
+      opacity: 0; pointer-events: none; transition: all 0.24s ease; z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top-bar">
+    <div class="status-badge">
+      <span class="status-dot"></span>
+      <span>Dedicated 3D Cannon Studio (.GLB)</span>
+    </div>
+
+    <div class="top-controls">
+      <button class="pill-btn active" data-view="hero">Hero 3/4</button>
+      <button class="pill-btn" data-view="front">Front</button>
+      <button class="pill-btn" data-view="side">Side</button>
+      <button class="pill-btn" data-view="top">Top</button>
+      <a class="pill-btn nav" href="../stone-balls/">Open Stone Balls Studio →</a>
+    </div>
+  </div>
+
+  <div class="skin-rail" title="Switch Cannon Skin">
+    <span class="skin-label">Skin</span>
+    <div class="skin-dot active" data-skin="classic" style="background:linear-gradient(135deg,#64748b,#00d4ff);" title="Classic Cyber"></div>
+    <div class="skin-dot" data-skin="gold" style="background:linear-gradient(135deg,#f59e0b,#fef08a);" title="Royal Gold"></div>
+    <div class="skin-dot" data-skin="ruby" style="background:linear-gradient(135deg,#dc2626,#fb7185);" title="Ruby Blaster"></div>
+    <div class="skin-dot" data-skin="emerald" style="background:linear-gradient(135deg,#10b981,#6ee7b7);" title="Emerald Pulse"></div>
+    <div class="skin-dot" data-skin="phoenix" style="background:linear-gradient(135deg,#ea580c,#fde047);" title="Phoenix Flame"></div>
+    <div class="skin-dot" data-skin="cosmic" style="background:linear-gradient(135deg,#4f46e5,#22d3ee);" title="Cosmic Nova"></div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="dock-group">
+      <span class="dock-label">Light</span>
+      <button class="mini-btn active" data-env="dark">Showroom</button>
+      <button class="mini-btn" data-env="day">Bright Studio</button>
+      <button class="mini-btn" data-env="sunset">Warm Rim</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-group">
+      <button class="mini-btn active" id="btn-spin">Spin On</button>
+      <button class="mini-btn" id="btn-fire">Test Fire Recoil</button>
+      <button class="mini-btn" id="btn-wireframe">Wireframe</button>
+      <button class="mini-btn" id="btn-snapshot">Snapshot PNG</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-group">
+      <button class="mini-btn export" id="btn-export-glb">Export Cannon .GLB</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Ready</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.024);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.85;
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.4);
+    keyLight.position.set(5.5, 9.5, 6.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 30;
+    const sd = 4.5;
+    keyLight.shadow.camera.left = -sd; keyLight.shadow.camera.right = sd;
+    keyLight.shadow.camera.top = sd; keyLight.shadow.camera.bottom = -sd;
+    keyLight.shadow.bias = -0.0003;
+    keyLight.shadow.normalBias = 0.04;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.25);
+    rimLight.position.set(-6.5, 4.5, -5.5);
+    scene.add(rimLight);
+
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x111a2e, roughness: 0.55, metalness: 0.18 });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(12, 24, 0x263859, 0x17233b);
+    grid.position.y = 0.003;
+    scene.add(grid);
+
+    function createBrushedMetalMap() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#888';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y++) {
+        const v = 120 + Math.floor(Math.random() * 34);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(0, y, 256, 1);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    const brushedRoughness = createBrushedMetalMap();
+    const trackedMaterials = [];
+    function trackMat(m) { trackedMaterials.push(m); return m; }
+    function cast(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
+
+    function createRoundedBoxShape(w, h, r) {
+      const s = new THREE.Shape();
+      const hw = w / 2, hh = h / 2;
+      s.moveTo(-hw + r, -hh);
+      s.lineTo(hw - r, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r);  s.quadraticCurveTo(hw, hh, hw - r, hh);
+      s.lineTo(-hw + r, hh); s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+      s.lineTo(-hw, -hh + r); s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+      return s;
+    }
+
+    const SKINS = {
+      classic: { primary: 0x3b4c66, accent: 0xcbd5e1, dark: 0x1e293b, glow: 0x00e5ff, rim: 0xf59e0b },
+      gold:    { primary: 0xd99b00, accent: 0xfef08a, dark: 0x451a03, glow: 0xffe066, rim: 0xffffff },
+      ruby:    { primary: 0xb91c1c, accent: 0xfda4af, dark: 0x3b0a14, glow: 0xff385c, rim: 0xfbbf24 },
+      emerald: { primary: 0x059669, accent: 0xa7f3d0, dark: 0x062e24, glow: 0x34d399, rim: 0xfde047 },
+      phoenix: { primary: 0xea580c, accent: 0xfde047, dark: 0x431407, glow: 0xffab00, rim: 0xff5722 },
+      cosmic:  { primary: 0x312e81, accent: 0xa5b4fc, dark: 0x0f172a, glow: 0x22d3ee, rim: 0xc084fc }
+    };
+
+    const mats = {
+      primary: trackMat(new THREE.MeshPhysicalMaterial({ color: 0x3b4c66, metalness: 0.65, roughness: 0.28, roughnessMap: brushedRoughness, clearcoat: 0.85, clearcoatRoughness: 0.14 })),
+      accent:  trackMat(new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.22, clearcoat: 0.6 })),
+      dark:    trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.52 })),
+      rubber:  trackMat(new THREE.MeshStandardMaterial({ color: 0x141820, metalness: 0.08, roughness: 0.82 })),
+      glow:    trackMat(new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 2.2, roughness: 0.12 })),
+      rim:     trackMat(new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2, clearcoat: 0.7 }))
+    };
+
+    const modelRoot = new THREE.Group();
+    modelRoot.name = 'BallBlastCannon3D';
+    scene.add(modelRoot);
+
+    const barrelPivot = new THREE.Group();
+    barrelPivot.name = 'BarrelAssembly';
+
+    const wheelY = 0.56;
+    function makeWheel(side) {
+      const wg = new THREE.Group();
+      wg.name = side < 0 ? 'WheelLeft' : 'WheelRight';
+      wg.position.set(side * 0.86, wheelY, 0);
+      const tire = cast(new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.15, 24, 48), mats.rubber));
+      tire.rotation.y = Math.PI / 2;
+      wg.add(tire);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const tread = cast(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.09), mats.rubber));
+        tread.position.set(0, Math.sin(a) * 0.54, Math.cos(a) * 0.54);
+        tread.rotation.x = -a;
+        wg.add(tread);
+      }
+      const rimRing = cast(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 16, 36), mats.accent));
+      rimRing.rotation.y = Math.PI / 2;
+      wg.add(rimRing);
+      const hub = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 24), mats.rim));
+      hub.rotation.z = Math.PI / 2;
+      wg.add(hub);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 24), mats.glow);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.x = side * 0.135;
+      wg.add(cap);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const spoke = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.58, 12), mats.accent));
+        spoke.rotation.x = a;
+        wg.add(spoke);
+      }
+      return wg;
+    }
+
+    modelRoot.add(makeWheel(-1));
+    modelRoot.add(makeWheel(1));
+
+    const axle = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.72, 24), mats.dark));
+    axle.rotation.z = Math.PI / 2;
+    axle.position.y = wheelY;
+    modelRoot.add(axle);
+
+    const chassisGeo = new THREE.ExtrudeGeometry(createRoundedBoxShape(1.18, 0.56, 0.16), {
+      depth: 0.92, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 5
+    });
+    chassisGeo.center();
+    const chassis = cast(new THREE.Mesh(chassisGeo, mats.dark));
+    chassis.position.set(0, wheelY + 0.24, 0);
+    modelRoot.add(chassis);
+
+    [-1, 1].forEach(side => {
+      const cheek = cast(new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.42, 12, 24), mats.accent));
+      cheek.position.set(side * 0.56, wheelY + 0.48, 0);
+      cheek.rotation.z = side * 0.22;
+      modelRoot.add(cheek);
+      const vent = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.26, 8, 16), mats.glow);
+      vent.position.set(side * 0.65, wheelY + 0.48, 0);
+      vent.rotation.z = side * 0.22;
+      modelRoot.add(vent);
+    });
+
+    barrelPivot.position.set(0, wheelY + 0.34, 0);
+    modelRoot.add(barrelPivot);
+
+    const barrelProfile = [
+      new THREE.Vector2(0.00, 0.00), new THREE.Vector2(0.54, 0.04), new THREE.Vector2(0.62, 0.20),
+      new THREE.Vector2(0.60, 0.46), new THREE.Vector2(0.49, 0.72), new THREE.Vector2(0.42, 1.05),
+      new THREE.Vector2(0.40, 1.32), new THREE.Vector2(0.50, 1.44), new THREE.Vector2(0.50, 1.58),
+      new THREE.Vector2(0.36, 1.60), new THREE.Vector2(0.29, 1.42)
+    ];
+    barrelPivot.add(cast(new THREE.Mesh(new THREE.LatheGeometry(barrelProfile, 48), mats.primary)));
+
+    const lowerRing = cast(new THREE.Mesh(new THREE.TorusGeometry(0.59, 0.055, 20, 48), mats.rim));
+    lowerRing.rotation.x = Math.PI / 2; lowerRing.position.y = 0.32;
+    barrelPivot.add(lowerRing);
+
+    const midGlow = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.048, 18, 48), mats.glow);
+    midGlow.rotation.x = Math.PI / 2; midGlow.position.y = 0.81;
+    barrelPivot.add(midGlow);
+
+    const muzzleCollar = cast(new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.068, 22, 48), mats.accent));
+    muzzleCollar.rotation.x = Math.PI / 2; muzzleCollar.position.y = 1.50;
+    barrelPivot.add(muzzleCollar);
+
+    const muzzleGlow = new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 24), mats.glow);
+    muzzleGlow.scale.set(1, 0.42, 1); muzzleGlow.position.y = 1.44;
+    barrelPivot.add(muzzleGlow);
+
+    const crest = cast(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), mats.rim));
+    crest.scale.set(1.0, 1.25, 0.45); crest.position.set(0, 0.32, 0.58);
+    barrelPivot.add(crest);
+
+    let autoSpin = true;
+    let isWireframe = false;
+    let recoil = 0;
+
+    function setCameraView(view) {
+      controls.target.set(0, 1.15, 0);
+      if (view === 'front') camera.position.set(0, 1.5, 4.4);
+      else if (view === 'side') camera.position.set(4.4, 1.5, 0);
+      else if (view === 'top') camera.position.set(0, 5.2, 0.01);
+      else camera.position.set(2.8, 2.55, 3.6);
+      controls.update();
+    }
+    setCameraView('hero');
+
+    document.querySelectorAll('[data-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b === btn));
+        setCameraView(btn.dataset.view);
+      });
+    });
+
+    document.querySelectorAll('[data-skin]').forEach(dot => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('[data-skin]').forEach(d => d.classList.toggle('active', d === dot));
+        const s = SKINS[dot.dataset.skin];
+        mats.primary.color.setHex(s.primary);
+        mats.accent.color.setHex(s.accent);
+        mats.dark.color.setHex(s.dark);
+        mats.glow.color.setHex(s.glow);
+        mats.glow.emissive.setHex(s.glow);
+        mats.rim.color.setHex(s.rim);
+        showToast(`Cannon Skin: ${dot.title}`);
+      });
+    });
+
+    document.querySelectorAll('[data-env]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-env]').forEach(b => b.classList.toggle('active', b === btn));
+        const env = btn.dataset.env;
+        if (env === 'day') { scene.background.set(0xc7ddf0); scene.fog.color.set(0xc7ddf0); floorMat.color.set(0x8ba0b8); }
+        else if (env === 'sunset') { scene.background.set(0x1c152b); scene.fog.color.set(0x1c152b); floorMat.color.set(0x191226); }
+        else { scene.background.set(0x0b1120); scene.fog.color.set(0x0b1120); floorMat.color.set(0x111a2e); }
+      });
+    });
+
+    document.getElementById('btn-spin').addEventListener('click', (e) => {
+      autoSpin = !autoSpin;
+      e.currentTarget.classList.toggle('active', autoSpin);
+      e.currentTarget.textContent = autoSpin ? 'Spin On' : 'Spin Off';
+    });
+
+    document.getElementById('btn-fire').addEventListener('click', () => {
+      recoil = 0.24;
+      showToast('Cannon Recoil Fired!');
+    });
+
+    document.getElementById('btn-wireframe').addEventListener('click', (e) => {
+      isWireframe = !isWireframe;
+      trackedMaterials.forEach(m => { m.wireframe = isWireframe; });
+      e.currentTarget.classList.toggle('active', isWireframe);
+    });
+
+    document.getElementById('btn-snapshot').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a');
+      a.download = 'ballblast-cannon-3d.png';
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+      showToast('PNG Snapshot saved!');
+    });
+
+    document.getElementById('btn-export-glb').addEventListener('click', () => {
+      showToast('Exporting ballblast-cannon-3d.glb...');
+      new GLTFExporter().parse(
+        modelRoot,
+        (res) => {
+          const url = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
+          const a = document.createElement('a');
+          a.download = 'ballblast-cannon-3d.glb';
+          a.href = url;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast('ballblast-cannon-3d.glb exported!');
+        },
+        (err) => { console.error(err); showToast('Export failed'); },
+        { binary: true }
+      );
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (autoSpin) modelRoot.rotation.y += dt * 0.55;
+      if (recoil > 0.001) {
+        recoil = THREE.MathUtils.lerp(recoil, 0, 12 * dt);
+        barrelPivot.position.y = wheelY + 0.34 - recoil;
+        barrelPivot.scale.set(1 + recoil * 0.4, 1 - recoil * 0.35, 1 + recoil * 0.4);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
