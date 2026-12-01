@@ -140,6 +140,84 @@ namespace BallBlastMania.UI
             return GetGlassCard(key, topColor, bottomColor, borderColor, radius: 56);
         }
 
+        public static Sprite GetStarIcon()
+        {
+            if (Cache.TryGetValue("Icon_Star", out var existing) && existing != null) return existing;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new(s * 0.5f, s * 0.5f);
+            Color goldTop = new(1.0f, 0.88f, 0.22f);
+            Color goldBot = new(0.96f, 0.62f, 0.04f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    Vector2 p = new(x - c.x, y - c.y);
+                    float ang = Mathf.Atan2(p.y, p.x) - Mathf.PI * 0.5f;
+                    float seg = Mathf.PI * 2f / 5f;
+                    float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
+                    float r = p.magnitude;
+                    float starR = Mathf.Lerp(26f, 11.5f, Mathf.Abs(a) / (seg * 0.5f));
+                    float alpha = Mathf.Clamp01((starR - r) * 0.85f);
+                    Color col = Color.Lerp(goldBot, goldTop, (float)y / s);
+                    col.a = alpha;
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            Cache["Icon_Star"] = sp;
+            return sp;
+        }
+
+        public static Sprite GetCoinIcon()
+        {
+            if (Cache.TryGetValue("Icon_Coin", out var existing) && existing != null) return existing;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new(s * 0.5f, s * 0.5f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), c);
+                    if (d > 28f) { tex.SetPixel(x, y, Color.clear); continue; }
+                    float alpha = Mathf.Clamp01(28f - d);
+                    Color col = d > 22f ? new Color(0.95f, 0.62f, 0.04f) : Color.Lerp(new Color(0.98f, 0.72f, 0.08f), new Color(1.0f, 0.94f, 0.42f), (float)y / s);
+                    if (d < 16f && d > 13.5f) col = Color.Lerp(col, Color.white, 0.45f);
+                    col.a = alpha;
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            Cache["Icon_Coin"] = sp;
+            return sp;
+        }
+
+        public static Sprite GetPlayIcon()
+        {
+            if (Cache.TryGetValue("Icon_Play", out var existing) && existing != null) return existing;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = (x - 16f) / 36f;
+                    float ny = Mathf.Abs(y - 32f) / 22f;
+                    bool inside = nx >= 0f && nx <= 1f && ny <= (1f - nx);
+                    tex.SetPixel(x, y, inside ? Color.white : Color.clear);
+                }
+            }
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            Cache["Icon_Play"] = sp;
+            return sp;
+        }
+
         private static float RoundedRectSDF(float x, float y, float w, float h, float r)
         {
             float cx = x - (w - 1) * 0.5f;

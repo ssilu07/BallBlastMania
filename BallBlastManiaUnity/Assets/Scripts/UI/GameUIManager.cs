@@ -12,8 +12,11 @@ using UnityEngine.UI;
 namespace BallBlastMania.UI
 {
     /// <summary>
-    /// Viral-grade Glossy 3D Arcade UI (uGUI + TextMeshPro + Procedural 9-Sliced Glossy Bevel Sprites
-    /// + Tactile Spring Hover/Press/Pulse Micro-Interactions) for BallBlastMania 3D.
+    /// Bright, Clean White & Vibrant Casual Arcade UI (Voodoo Ball Blast / Apple Arcade / Royal Match style):
+    /// - Crisp pure-white elevated cards & pills with soft borders and dark-navy ink
+    /// - Glossy 3D beveled candy-vibrant buttons (Emerald Play, Sunny Gold Rewards, Sky Blue & Violet accents)
+    /// - Real procedural vector icons (Star, Coin, Play Triangle — zero missing Unicode boxes!)
+    /// - Main Menu floats cleanly in the sunlit sky so the 3D Cannon on the meadow road is 100% unobstructed!
     /// </summary>
     public class GameUIManager : MonoBehaviour
     {
@@ -23,20 +26,25 @@ namespace BallBlastMania.UI
         private Canvas _canvas;
         private RectTransform _root;
 
-        // Reusable procedural sprites
-        private Sprite _glassDark;
-        private Sprite _glassCyan;
-        private Sprite _glassGold;
-        private Sprite _glassCoral;
-        private Sprite _pillDark;
-        private Sprite _pillCyan;
-        private Sprite _pillGold;
+        // Crisp White & Vibrant Casual Sprites
+        private Sprite _cardWhite;
+        private Sprite _cardCream;
+        private Sprite _cardSky;
+        private Sprite _cardGold;
+        private Sprite _cardCoral;
+        private Sprite _pillWhite;
+        private Sprite _pillSky;
+        private Sprite _pillSoft;
         private Sprite _btnGreen;
-        private Sprite _btnCyan;
+        private Sprite _btnSky;
         private Sprite _btnGold;
         private Sprite _btnCoral;
-        private Sprite _btnSlate;
+        private Sprite _btnWhite;
         private Sprite _btnPurple;
+
+        private Sprite _iconStar;
+        private Sprite _iconCoin;
+        private Sprite _iconPlay;
 
         // Screen roots
         private GameObject _menuPanel;
@@ -107,13 +115,13 @@ namespace BallBlastMania.UI
         private TextMeshProUGUI _goAccVal;
         private int _lastFailedLevel;
 
-        // Palette
-        private static readonly Color AccentCyan   = new(0.05f, 0.86f, 1.00f, 1f);
-        private static readonly Color AccentGold   = new(1.00f, 0.82f, 0.16f, 1f);
-        private static readonly Color AccentCoral  = new(1.00f, 0.32f, 0.40f, 1f);
-        private static readonly Color AccentGreen  = new(0.16f, 0.92f, 0.52f, 1f);
-        private static readonly Color TextMuted    = new(0.72f, 0.80f, 0.92f, 1f);
-        private static readonly Color DarkInk      = new(0.05f, 0.08f, 0.15f, 1f);
+        // Clean Daylight Casual Palette
+        private static readonly Color InkDark      = new(0.11f, 0.16f, 0.28f, 1f); // Slate-900
+        private static readonly Color InkMuted     = new(0.39f, 0.46f, 0.56f, 1f); // Slate-500
+        private static readonly Color AccentSky    = new(0.05f, 0.62f, 0.96f, 1f);
+        private static readonly Color AccentGold   = new(0.92f, 0.58f, 0.04f, 1f);
+        private static readonly Color AccentCoral  = new(0.94f, 0.26f, 0.34f, 1f);
+        private static readonly Color AccentGreen  = new(0.10f, 0.74f, 0.40f, 1f);
 
         public void Initialize(GameManager game, Arena3DEnvironment arena)
         {
@@ -141,21 +149,28 @@ namespace BallBlastMania.UI
 
         private void BuildSpriteLibrary()
         {
-            _glassDark  = ArcadeUISprites.GetGlassCard("GlassDark",  new Color(0.09f, 0.13f, 0.25f, 0.92f), new Color(0.04f, 0.06f, 0.14f, 0.95f), new Color(0.45f, 0.72f, 1f, 0.35f));
-            _glassCyan  = ArcadeUISprites.GetGlassCard("GlassCyan",  new Color(0.07f, 0.17f, 0.30f, 0.92f), new Color(0.04f, 0.09f, 0.18f, 0.95f), new Color(0.05f, 0.86f, 1f, 0.72f));
-            _glassGold  = ArcadeUISprites.GetGlassCard("GlassGold",  new Color(0.20f, 0.16f, 0.07f, 0.92f), new Color(0.10f, 0.08f, 0.04f, 0.95f), new Color(1.00f, 0.82f, 0.16f, 0.75f));
-            _glassCoral = ArcadeUISprites.GetGlassCard("GlassCoral", new Color(0.28f, 0.08f, 0.14f, 0.94f), new Color(0.14f, 0.04f, 0.08f, 0.96f), new Color(1.00f, 0.36f, 0.44f, 0.78f));
+            // Pure White & Soft Pastel Elevated Cards
+            _cardWhite  = ArcadeUISprites.GetGlassCard("WhiteCard",  new Color(1.00f, 1.00f, 1.00f, 0.97f), new Color(0.94f, 0.96f, 0.99f, 0.98f), new Color(0.78f, 0.85f, 0.93f, 0.95f));
+            _cardCream  = ArcadeUISprites.GetGlassCard("CreamCard",  new Color(1.00f, 0.99f, 0.95f, 0.97f), new Color(0.97f, 0.95f, 0.90f, 0.98f), new Color(0.95f, 0.82f, 0.52f, 0.90f));
+            _cardSky    = ArcadeUISprites.GetGlassCard("SkyCard",    new Color(0.93f, 0.98f, 1.00f, 0.97f), new Color(0.84f, 0.94f, 1.00f, 0.98f), new Color(0.22f, 0.74f, 0.97f, 0.92f));
+            _cardGold   = ArcadeUISprites.GetGlassCard("GoldCard",   new Color(1.00f, 0.98f, 0.88f, 0.97f), new Color(0.99f, 0.92f, 0.72f, 0.98f), new Color(0.96f, 0.68f, 0.10f, 0.95f));
+            _cardCoral  = ArcadeUISprites.GetGlassCard("CoralCard",  new Color(1.00f, 0.94f, 0.95f, 0.97f), new Color(0.99f, 0.86f, 0.88f, 0.98f), new Color(0.96f, 0.34f, 0.42f, 0.92f));
 
-            _pillDark   = ArcadeUISprites.GetPill("PillDark", new Color(0.10f, 0.15f, 0.28f, 0.88f), new Color(0.05f, 0.08f, 0.16f, 0.92f), new Color(1f, 1f, 1f, 0.22f));
-            _pillCyan   = ArcadeUISprites.GetPill("PillCyan", new Color(0.04f, 0.65f, 0.92f, 0.95f), new Color(0.02f, 0.38f, 0.72f, 0.98f), new Color(0.55f, 0.95f, 1f, 0.85f));
-            _pillGold   = ArcadeUISprites.GetPill("PillGold", new Color(0.22f, 0.17f, 0.06f, 0.90f), new Color(0.12f, 0.09f, 0.03f, 0.94f), new Color(1.00f, 0.82f, 0.20f, 0.80f));
+            _pillWhite  = ArcadeUISprites.GetPill("PillWhite", new Color(1.00f, 1.00f, 1.00f, 0.95f), new Color(0.93f, 0.96f, 0.99f, 0.96f), new Color(0.78f, 0.85f, 0.93f, 0.95f));
+            _pillSky    = ArcadeUISprites.GetPill("PillSky",   new Color(0.14f, 0.74f, 0.98f, 1.00f), new Color(0.02f, 0.52f, 0.86f, 1.00f), new Color(0.70f, 0.94f, 1.00f, 1.00f));
+            _pillSoft   = ArcadeUISprites.GetPill("PillSoft",  new Color(0.88f, 0.92f, 0.96f, 0.95f), new Color(0.82f, 0.87f, 0.93f, 0.95f), new Color(0.74f, 0.80f, 0.88f, 0.90f));
 
-            _btnGreen   = ArcadeUISprites.GetGlossyButton("BtnGreen",  new Color(0.20f, 0.95f, 0.56f), new Color(0.05f, 0.68f, 0.36f), new Color(0.02f, 0.42f, 0.22f), new Color(0.75f, 1f, 0.85f));
-            _btnCyan    = ArcadeUISprites.GetGlossyButton("BtnCyan",   new Color(0.16f, 0.86f, 1.00f), new Color(0.02f, 0.54f, 0.88f), new Color(0.01f, 0.32f, 0.58f), new Color(0.70f, 0.96f, 1f));
-            _btnGold    = ArcadeUISprites.GetGlossyButton("BtnGold",   new Color(1.00f, 0.88f, 0.26f), new Color(0.92f, 0.58f, 0.04f), new Color(0.62f, 0.34f, 0.01f), new Color(1f, 0.96f, 0.72f));
-            _btnCoral   = ArcadeUISprites.GetGlossyButton("BtnCoral",  new Color(1.00f, 0.42f, 0.46f), new Color(0.84f, 0.16f, 0.26f), new Color(0.54f, 0.08f, 0.14f), new Color(1f, 0.78f, 0.80f));
-            _btnSlate   = ArcadeUISprites.GetGlossyButton("BtnSlate",  new Color(0.20f, 0.27f, 0.42f), new Color(0.11f, 0.16f, 0.28f), new Color(0.06f, 0.09f, 0.17f), new Color(0.55f, 0.70f, 0.95f));
-            _btnPurple  = ArcadeUISprites.GetGlossyButton("BtnPurple", new Color(0.62f, 0.38f, 1.00f), new Color(0.38f, 0.18f, 0.82f), new Color(0.22f, 0.08f, 0.52f), new Color(0.86f, 0.76f, 1f));
+            // Glossy 3D Beveled Candy Arcade Buttons
+            _btnGreen   = ArcadeUISprites.GetGlossyButton("WBtnGreen",  new Color(0.24f, 0.88f, 0.48f), new Color(0.08f, 0.70f, 0.34f), new Color(0.04f, 0.48f, 0.22f), new Color(0.78f, 1f, 0.86f));
+            _btnSky     = ArcadeUISprites.GetGlossyButton("WBtnSky",    new Color(0.22f, 0.78f, 1.00f), new Color(0.04f, 0.56f, 0.90f), new Color(0.02f, 0.38f, 0.68f), new Color(0.75f, 0.95f, 1f));
+            _btnGold    = ArcadeUISprites.GetGlossyButton("WBtnGold",   new Color(1.00f, 0.86f, 0.24f), new Color(0.95f, 0.62f, 0.05f), new Color(0.72f, 0.40f, 0.02f), new Color(1f, 0.96f, 0.76f));
+            _btnCoral   = ArcadeUISprites.GetGlossyButton("WBtnCoral",  new Color(1.00f, 0.42f, 0.46f), new Color(0.88f, 0.20f, 0.28f), new Color(0.62f, 0.10f, 0.16f), new Color(1f, 0.80f, 0.82f));
+            _btnWhite   = ArcadeUISprites.GetGlossyButton("WBtnWhite",  new Color(1.00f, 1.00f, 1.00f), new Color(0.92f, 0.95f, 0.99f), new Color(0.76f, 0.82f, 0.90f), new Color(1f, 1f, 1f));
+            _btnPurple  = ArcadeUISprites.GetGlossyButton("WBtnPurple", new Color(0.60f, 0.42f, 1.00f), new Color(0.42f, 0.24f, 0.88f), new Color(0.28f, 0.12f, 0.64f), new Color(0.88f, 0.80f, 1f));
+
+            _iconStar = ArcadeUISprites.GetStarIcon();
+            _iconCoin = ArcadeUISprites.GetCoinIcon();
+            _iconPlay = ArcadeUISprites.GetPlayIcon();
         }
 
         private void EnsureEventSystem()
@@ -185,159 +200,161 @@ namespace BallBlastMania.UI
         }
 
         // =========================================================================
-        // 1. MAIN MENU (Sleek Floating Currency Pills, Layered Hero Title, Pulsing Play CTA, Glass Dock)
+        // 1. MAIN MENU (Crisp White Pills + Bright Sky Layout — 3D Cannon 100% Unobstructed Below!)
         // =========================================================================
         private void BuildMainMenu()
         {
             _menuPanel = CreatePanel("MainMenuPanel", _root, Color.clear);
 
-            // Top Floating Star Chip (Left) & Coin Chip (Right)
-            var starChip = CreateSpriteCard("StarChip", _menuPanel.transform, _pillGold, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-310f, -86f), new Vector2(300f, 84f));
-            _menuStarsText = CreateOutlinedText("StarsVal", starChip.transform, "★  0", 38, AccentGold, TextAlignmentOptions.Center, Vector2.zero, new Vector2(270f, 64f));
+            // Top Floating Pure-White Currency Pills with Real Star & Coin Icons
+            var starChip = CreateSpriteCard("StarChip", _menuPanel.transform, _pillWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-315f, -82f), new Vector2(280f, 82f));
+            CreateIcon("StarIcon", starChip.transform, _iconStar, new Vector2(-82f, 0f), new Vector2(46f, 46f));
+            _menuStarsText = CreateText("StarsVal", starChip.transform, "0", 38, InkDark, TextAlignmentOptions.Center, new Vector2(22f, 0f), new Vector2(170f, 60f), outline: false);
 
-            var coinChip = CreateSpriteCard("CoinChip", _menuPanel.transform, _glassCyan, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(310f, -86f), new Vector2(300f, 84f));
-            _menuCoinsText = CreateOutlinedText("CoinsVal", coinChip.transform, "●  0", 38, AccentCyan, TextAlignmentOptions.Center, Vector2.zero, new Vector2(270f, 64f));
+            var coinChip = CreateSpriteCard("CoinChip", _menuPanel.transform, _pillWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(315f, -82f), new Vector2(280f, 82f));
+            CreateIcon("CoinIcon", coinChip.transform, _iconCoin, new Vector2(-82f, 0f), new Vector2(46f, 46f));
+            _menuCoinsText = CreateText("CoinsVal", coinChip.transform, "0", 38, InkDark, TextAlignmentOptions.Center, new Vector2(22f, 0f), new Vector2(170f, 60f), outline: false);
 
-            // Hero Title Lockup
-            CreateOutlinedText("TitleTop", _menuPanel.transform, "BALL BLAST", 96, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 650f), new Vector2(960f, 120f));
-            var maniaPill = CreateSpriteCard("ManiaRibbon", _menuPanel.transform, _pillCyan, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 540f), new Vector2(460f, 74f));
-            CreateOutlinedText("ManiaTxt", maniaPill.transform, "MANIA 3D", 44, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(420f, 60f));
-            CreateOutlinedText("SubTag", _menuPanel.transform, "STONE BREAKER EDITION", 24, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 476f), new Vector2(560f, 40f));
+            // Hero Title floating cleanly in upper sunlit sky
+            CreateText("TitleTop", _menuPanel.transform, "BALL BLAST", 98, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 650f), new Vector2(960f, 120f), outline: true);
+            var maniaPill = CreateSpriteCard("ManiaRibbon", _menuPanel.transform, _pillSky, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 540f), new Vector2(420f, 70f));
+            CreateText("ManiaTxt", maniaPill.transform, "MANIA 3D", 42, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(380f, 56f), outline: true);
 
-            // Equipped Cannon Floating Pill (below the live rotating 3D cannon!)
-            var eqPill = CreateSpriteCard("EquippedPill", _menuPanel.transform, _pillDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -245f), new Vector2(470f, 62f));
-            _menuCannonBadge = CreateOutlinedText("CannonBadge", eqPill.transform, "CANNON: CLASSIC", 26, AccentGold, TextAlignmentOptions.Center, Vector2.zero, new Vector2(440f, 46f));
+            // Equipped Cannon Crisp White Pill
+            var eqPill = CreateSpriteCard("EquippedPill", _menuPanel.transform, _pillWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 452f), new Vector2(430f, 58f));
+            _menuCannonBadge = CreateText("CannonBadge", eqPill.transform, "CANNON: CLASSIC", 25, AccentSky, TextAlignmentOptions.Center, Vector2.zero, new Vector2(400f, 44f), outline: false);
 
-            // Daily Gift Pill
-            _dailyRewardBtn = CreateGlossyButton("DailyRewardBtn", _menuPanel.transform, _btnGold, "DAILY GIFT: +50 COINS", DarkInk, new Vector2(0f, -345f), new Vector2(540f, 86f), () =>
+            // Sunny Gold Daily Gift Button
+            _dailyRewardBtn = CreateGlossyButton("DailyRewardBtn", _menuPanel.transform, _btnGold, "DAILY GIFT: +50 COINS", InkDark, new Vector2(0f, 345f), new Vector2(520f, 84f), () =>
             {
                 int reward = SaveManager.ClaimDailyReward();
                 if (reward > 0) RefreshMenuData();
-            }, out _dailyRewardLabel, 30, enablePulse: false);
+            }, out _dailyRewardLabel, 28, enablePulse: false);
 
-            // Big Pulsing Glossy 3D Play CTA
-            var playBtn = CreateGlossyButton("PlayBtn", _menuPanel.transform, _btnGreen, "▶  PLAY LEVEL 1", DarkInk, new Vector2(0f, -495f), new Vector2(760f, 154f), () =>
+            // Big Vibrant Emerald 3D Play CTA (with real Play Triangle icon!)
+            var playBtn = CreateGlossyButton("PlayBtn", _menuPanel.transform, _btnGreen, "PLAY LEVEL 1", Color.white, new Vector2(0f, 195f), new Vector2(720f, 152f), () =>
             {
                 _game.StartLevel(SaveManager.CurrentLevel, SaveManager.SelectedCannon);
             }, out _menuPlayLabel, 54, enablePulse: true);
-            _menuPlayLabel.rectTransform.anchoredPosition = new Vector2(0f, 16f);
-            _menuPlaySubLabel = CreateOutlinedText("PlaySub", playBtn.transform, "EASY • ARCADE MODE", 24, new Color(0.05f, 0.22f, 0.12f), TextAlignmentOptions.Center, new Vector2(0f, -36f), new Vector2(560f, 36f));
-            _menuPlaySubLabel.outlineWidth = 0f;
+            _menuPlayLabel.rectTransform.anchoredPosition = new Vector2(24f, 16f);
+            CreateIcon("PlayIcon", playBtn.transform, _iconPlay, new Vector2(-240f, 12f), new Vector2(52f, 52f));
+            _menuPlaySubLabel = CreateText("PlaySub", playBtn.transform, "EASY • ARCADE", 24, new Color(0.90f, 1f, 0.94f), TextAlignmentOptions.Center, new Vector2(0f, -36f), new Vector2(520f, 36f), outline: false);
 
-            // Floating Glass Bottom Navigation Dock
-            var dock = CreateSpriteCard("BottomDock", _menuPanel.transform, _glassDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -695f), new Vector2(880f, 152f));
+            // Clean White Floating Nav Bar (right under Play, leaving entire lower sunlit meadow + 3D Cannon open!)
+            var navBar = CreateSpriteCard("NavBar", _menuPanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 22f), new Vector2(850f, 138f));
 
-            CreateGlossyButton("LevelsBtn", dock.transform, _btnPurple, "LEVELS", Color.white, new Vector2(-276f, 4f), new Vector2(252f, 108f), () =>
+            CreateGlossyButton("LevelsBtn", navBar.transform, _btnPurple, "LEVELS", Color.white, new Vector2(-268f, 4f), new Vector2(246f, 96f), () =>
             {
                 RefreshLevelsGrid();
                 _game.SetScreenState(AppScreenState.LevelSelect);
-            }, out _, 30);
+            }, out _, 29);
 
-            CreateGlossyButton("CannonsBtn", dock.transform, _btnCyan, "CANNONS", DarkInk, new Vector2(0f, 4f), new Vector2(264f, 108f), () =>
+            CreateGlossyButton("CannonsBtn", navBar.transform, _btnSky, "CANNONS", Color.white, new Vector2(0f, 4f), new Vector2(256f, 96f), () =>
             {
                 _previewCannon = SaveManager.SelectedCannon;
                 RefreshHangar();
                 _game.SetScreenState(AppScreenState.Cannons);
-            }, out _, 30);
+            }, out _, 29);
 
-            CreateGlossyButton("SettingsBtn", dock.transform, _btnSlate, "SETTINGS", Color.white, new Vector2(276f, 4f), new Vector2(252f, 108f), () =>
+            CreateGlossyButton("SettingsBtn", navBar.transform, _btnWhite, "SETTINGS", InkDark, new Vector2(268f, 4f), new Vector2(246f, 96f), () =>
             {
                 RefreshSettings();
                 _game.SetScreenState(AppScreenState.Settings);
-            }, out _, 28);
+            }, out _, 27);
         }
 
         // =========================================================================
-        // 2. GAMEPLAY HUD (Floating Glass Pills, Punchy Animated Score, Glowing Progress & Boss Bar)
+        // 2. GAMEPLAY HUD (Clean White Floating Pills on Sunlit Sky!)
         // =========================================================================
         private void BuildHud()
         {
             _hudPanel = CreatePanel("HudPanel", _root, Color.clear);
 
-            // Top HUD Glass Tray
-            var bar = CreateSpriteCard("HudTopBar", _hudPanel.transform, _glassDark, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -88f), new Vector2(960f, 128f));
+            var bar = CreateSpriteCard("HudTopBar", _hudPanel.transform, _cardWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(960f, 124f));
 
-            CreateGlossyButton("PauseBtn", bar.transform, _btnSlate, "II", Color.white, new Vector2(-405f, 2f), new Vector2(96f, 88f), () => _game.TogglePause(), out _, 36);
+            CreateGlossyButton("PauseBtn", bar.transform, _btnWhite, "II", InkDark, new Vector2(-405f, 2f), new Vector2(92f, 84f), () => _game.TogglePause(), out _, 34);
 
-            _hudLevelText = CreateOutlinedText("HudLevel", bar.transform, "LVL 1 • EASY • ARCADE", 26, AccentCyan, TextAlignmentOptions.Center, new Vector2(0f, 34f), new Vector2(560f, 40f));
-            _hudScoreText = CreateOutlinedText("HudScore", bar.transform, "0", 54, Color.white, TextAlignmentOptions.Center, new Vector2(0f, -18f), new Vector2(460f, 64f));
+            _hudLevelText = CreateText("HudLevel", bar.transform, "LVL 1 • EASY • ARCADE", 25, AccentSky, TextAlignmentOptions.Center, new Vector2(0f, 34f), new Vector2(560f, 38f), outline: false);
+            _hudScoreText = CreateText("HudScore", bar.transform, "0", 54, InkDark, TextAlignmentOptions.Center, new Vector2(0f, -18f), new Vector2(440f, 62f), outline: false);
 
-            var coinBadge = CreateSpriteCard("HudCoinPill", bar.transform, _pillGold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(360f, 2f), new Vector2(180f, 68f));
-            _hudCoinsText = CreateOutlinedText("HudCoins", coinBadge.transform, "● 0", 32, AccentGold, TextAlignmentOptions.Center, Vector2.zero, new Vector2(160f, 52f));
+            var coinBadge = CreateSpriteCard("HudCoinPill", bar.transform, _cardGold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(355f, 2f), new Vector2(188f, 68f));
+            CreateIcon("HudCoinIcon", coinBadge.transform, _iconCoin, new Vector2(-56f, 0f), new Vector2(38f, 38f));
+            _hudCoinsText = CreateText("HudCoins", coinBadge.transform, "0", 32, InkDark, TextAlignmentOptions.Center, new Vector2(22f, 0f), new Vector2(115f, 50f), outline: false);
 
-            // Glowing Progress Bar
-            var progBg = CreateSpriteCard("ProgressBg", _hudPanel.transform, _pillDark, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -174f), new Vector2(860f, 26f));
-            _hudProgressFill = CreateFillBar("ProgressFill", progBg.transform, AccentCyan);
+            // Clean White Progress Track + Sky-Blue Fill
+            var progBg = CreateSpriteCard("ProgressBg", _hudPanel.transform, _pillWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(860f, 28f));
+            _hudProgressFill = CreateFillBar("ProgressFill", progBg.transform, AccentSky);
 
             // Boss HP Bar
-            _hudBossBar = CreateSpriteCard("BossBarBg", _hudPanel.transform, _glassCoral, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -228f), new Vector2(760f, 44f));
+            _hudBossBar = CreateSpriteCard("BossBarBg", _hudPanel.transform, _cardCoral, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(760f, 44f));
             _hudBossFill = CreateFillBar("BossFill", _hudBossBar.transform, AccentCoral);
-            CreateOutlinedText("BossLbl", _hudBossBar.transform, "LAVA BOSS HP", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(300f, 38f));
+            CreateText("BossLbl", _hudBossBar.transform, "LAVA BOSS HP", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(300f, 38f), outline: true);
             _hudBossBar.SetActive(false);
 
-            // Popping Combo Badge
-            _hudComboText = CreateOutlinedText("HudCombo", _hudPanel.transform, "", 52, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 610f), new Vector2(560f, 76f));
+            // Combo Badge
+            _hudComboText = CreateText("HudCombo", _hudPanel.transform, "", 54, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 600f), new Vector2(560f, 76f), outline: true);
 
             // Active PowerUp Pill
-            _hudPowerUpBar = CreateSpriteCard("PowerUpBar", _hudPanel.transform, _pillDark, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -288f), new Vector2(540f, 48f));
+            _hudPowerUpBar = CreateSpriteCard("PowerUpBar", _hudPanel.transform, _pillWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -286f), new Vector2(540f, 48f));
             _hudPowerUpFill = CreateFillBar("PowerUpFill", _hudPowerUpBar.transform, AccentGreen);
-            _hudPowerUpLabel = CreateOutlinedText("PowerUpLbl", _hudPowerUpBar.transform, "TRIPLE SHOT", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(420f, 40f));
+            _hudPowerUpLabel = CreateText("PowerUpLbl", _hudPowerUpBar.transform, "TRIPLE SHOT", 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, new Vector2(420f, 40f), outline: true);
             _hudPowerUpBar.SetActive(false);
         }
 
         // =========================================================================
-        // 3. PAUSE OVERLAY
+        // 3. PAUSE OVERLAY (Crisp White Modal Card)
         // =========================================================================
         private void BuildPauseOverlay()
         {
-            _pausePanel = CreatePanel("PausePanel", _root, new Color(0.02f, 0.04f, 0.10f, 0.80f));
-            var card = CreateSpriteCard("PauseCard", _pausePanel.transform, _glassCyan, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 680f));
+            _pausePanel = CreatePanel("PausePanel", _root, new Color(0.08f, 0.14f, 0.24f, 0.52f));
+            var card = CreateSpriteCard("PauseCard", _pausePanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 670f));
             card.AddComponent<PanelPopIn>();
-            CreateOutlinedText("PauseTitle", card.transform, "GAME PAUSED", 60, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 230f), new Vector2(640f, 86f));
-            CreateGlossyButton("ResumeBtn", card.transform, _btnGreen, "▶  RESUME", DarkInk, new Vector2(0f, 75f), new Vector2(580f, 118f), () => _game.TogglePause(), out _, 42);
-            CreateGlossyButton("RestartBtn", card.transform, _btnCyan, "RESTART LEVEL", DarkInk, new Vector2(0f, -70f), new Vector2(580f, 106f), () => _game.StartLevel(_game.CurrentLevelConfig.LevelNumber, SaveManager.SelectedCannon), out _, 36);
-            CreateGlossyButton("MenuBtn", card.transform, _btnCoral, "MAIN MENU", Color.white, new Vector2(0f, -210f), new Vector2(580f, 104f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 36);
+            CreateText("PauseTitle", card.transform, "GAME PAUSED", 58, InkDark, TextAlignmentOptions.Center, new Vector2(0f, 225f), new Vector2(640f, 84f), outline: false);
+            CreateGlossyButton("ResumeBtn", card.transform, _btnGreen, "RESUME", Color.white, new Vector2(0f, 75f), new Vector2(580f, 118f), () => _game.TogglePause(), out _, 42);
+            CreateGlossyButton("RestartBtn", card.transform, _btnSky, "RESTART LEVEL", Color.white, new Vector2(0f, -68f), new Vector2(580f, 106f), () => _game.StartLevel(_game.CurrentLevelConfig.LevelNumber, SaveManager.SelectedCannon), out _, 36);
+            CreateGlossyButton("MenuBtn", card.transform, _btnCoral, "MAIN MENU", Color.white, new Vector2(0f, -206f), new Vector2(580f, 104f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 36);
         }
 
         // =========================================================================
-        // 4. CANNONS & UPGRADES HANGAR (Live 3D Cannon Showcase + Glossy Upgrade Progress Bars)
+        // 4. CANNONS & UPGRADES HANGAR (White Cards + Clear View of 3D Cannon)
         // =========================================================================
         private void BuildCannonsHangar()
         {
             _cannonsPanel = CreatePanel("CannonsPanel", _root, Color.clear);
 
-            var top = CreateSpriteCard("HangarTop", _cannonsPanel.transform, _glassDark, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(960f, 110f));
-            CreateGlossyButton("BackBtn", top.transform, _btnSlate, "< BACK", Color.white, new Vector2(-360f, 2f), new Vector2(190f, 76f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 28);
-            _hangarStars = CreateOutlinedText("HStars", top.transform, "★ 0", 34, AccentGold, TextAlignmentOptions.Center, new Vector2(30f, 0f), new Vector2(220f, 60f));
-            _hangarCoins = CreateOutlinedText("HCoins", top.transform, "● 0", 34, AccentCyan, TextAlignmentOptions.Right, new Vector2(340f, 0f), new Vector2(240f, 60f));
+            var top = CreateSpriteCard("HangarTop", _cannonsPanel.transform, _cardWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(960f, 108f));
+            CreateGlossyButton("BackBtn", top.transform, _btnWhite, "< BACK", InkDark, new Vector2(-360f, 2f), new Vector2(190f, 74f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 28);
+            CreateIcon("HStarIco", top.transform, _iconStar, new Vector2(-45f, 0f), new Vector2(40f, 40f));
+            _hangarStars = CreateText("HStars", top.transform, "0", 34, InkDark, TextAlignmentOptions.Left, new Vector2(65f, 0f), new Vector2(160f, 56f), outline: false);
+            CreateIcon("HCoinIco", top.transform, _iconCoin, new Vector2(225f, 0f), new Vector2(40f, 40f));
+            _hangarCoins = CreateText("HCoins", top.transform, "0", 34, InkDark, TextAlignmentOptions.Left, new Vector2(335f, 0f), new Vector2(160f, 56f), outline: false);
 
-            var selector = CreateSpriteCard("CannonSelector", _cannonsPanel.transform, _glassCyan, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 470f), new Vector2(940f, 224f));
-            CreateGlossyButton("PrevCannon", selector.transform, _btnSlate, "<", Color.white, new Vector2(-385f, 8f), new Vector2(104f, 104f), () => CycleCannon(-1), out _, 46);
-            CreateGlossyButton("NextCannon", selector.transform, _btnSlate, ">", Color.white, new Vector2(385f, 8f), new Vector2(104f, 104f), () => CycleCannon(1), out _, 46);
-            _hangarTitle = CreateOutlinedText("CannonName", selector.transform, "CLASSIC", 52, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 46f), new Vector2(620f, 72f));
-            _hangarBonus = CreateOutlinedText("CannonBonus", selector.transform, "Balanced starter cannon", 27, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, -34f), new Vector2(680f, 70f));
+            var selector = CreateSpriteCard("CannonSelector", _cannonsPanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 540f), new Vector2(940f, 210f));
+            CreateGlossyButton("PrevCannon", selector.transform, _btnSky, "<", Color.white, new Vector2(-385f, 6f), new Vector2(102f, 102f), () => CycleCannon(-1), out _, 46);
+            CreateGlossyButton("NextCannon", selector.transform, _btnSky, ">", Color.white, new Vector2(385f, 6f), new Vector2(102f, 102f), () => CycleCannon(1), out _, 46);
+            _hangarTitle = CreateText("CannonName", selector.transform, "CLASSIC", 50, InkDark, TextAlignmentOptions.Center, new Vector2(0f, 42f), new Vector2(620f, 68f), outline: false);
+            _hangarBonus = CreateText("CannonBonus", selector.transform, "Balanced starter cannon", 26, AccentSky, TextAlignmentOptions.Center, new Vector2(0f, -32f), new Vector2(680f, 66f), outline: false);
 
-            _hangarActionBtn = CreateGlossyButton("EquipUnlockBtn", _cannonsPanel.transform, _btnGreen, "EQUIPPED", DarkInk, new Vector2(0f, 280f), new Vector2(540f, 96f), OnCannonActionClicked, out _hangarActionText, 36);
+            _hangarActionBtn = CreateGlossyButton("EquipUnlockBtn", _cannonsPanel.transform, _btnGreen, "EQUIPPED", Color.white, new Vector2(0f, 370f), new Vector2(520f, 92f), OnCannonActionClicked, out _hangarActionText, 34);
 
-            // Bottom Upgrades Glass Panel
-            var upgPanel = CreateSpriteCard("UpgradesCard", _cannonsPanel.transform, _glassDark, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 345f), new Vector2(960f, 630f));
-            CreateOutlinedText("UpgTitle", upgPanel.transform, "CANNON UPGRADES", 32, AccentCyan, TextAlignmentOptions.Center, new Vector2(0f, 272f), new Vector2(600f, 48f));
+            // Upgrades White Card (placed cleanly in middle-upper area so 3D Cannon shows clearly below!)
+            var upgPanel = CreateSpriteCard("UpgradesCard", _cannonsPanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(960f, 610f));
+            CreateText("UpgTitle", upgPanel.transform, "CANNON UPGRADES", 30, AccentSky, TextAlignmentOptions.Center, new Vector2(0f, 265f), new Vector2(600f, 44f), outline: false);
 
             UpgradeCategory[] cats = { UpgradeCategory.Dps, UpgradeCategory.FireRate, UpgradeCategory.BulletStreams, UpgradeCategory.CritChance, UpgradeCategory.BulletSpeed };
             for (int i = 0; i < cats.Length; i++)
             {
                 var cat = cats[i];
-                float y = 190f - i * 104f;
-                var row = CreateSpriteCard($"Row_{cat}", upgPanel.transform, _pillDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(900f, 92f));
-                CreateOutlinedText("Name", row.transform, CannonUpgrades.GetDisplayName(cat), 26, Color.white, TextAlignmentOptions.Left, new Vector2(-285f, 18f), new Vector2(280f, 36f));
-                var stat = CreateOutlinedText("Stat", row.transform, "x1.0", 23, AccentCyan, TextAlignmentOptions.Left, new Vector2(-285f, -18f), new Vector2(280f, 32f));
+                float y = 185f - i * 102f;
+                var row = CreateSpriteCard($"Row_{cat}", upgPanel.transform, _cardSky, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(900f, 90f));
+                CreateText("Name", row.transform, CannonUpgrades.GetDisplayName(cat), 26, InkDark, TextAlignmentOptions.Left, new Vector2(-285f, 16f), new Vector2(280f, 36f), outline: false);
+                var stat = CreateText("Stat", row.transform, "x1.0", 23, AccentSky, TextAlignmentOptions.Left, new Vector2(-285f, -18f), new Vector2(280f, 32f), outline: false);
 
-                // Mini Upgrade Progress Bar + Level Label
-                var lvl = CreateOutlinedText("Lvl", row.transform, "LV 0/10", 22, TextMuted, TextAlignmentOptions.Center, new Vector2(35f, 18f), new Vector2(220f, 32f));
-                var barBg = CreateSpriteCard("UpgBarBg", row.transform, _glassDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(35f, -16f), new Vector2(230f, 22f));
+                var lvl = CreateText("Lvl", row.transform, "LV 0/10", 22, InkMuted, TextAlignmentOptions.Center, new Vector2(35f, 18f), new Vector2(220f, 32f), outline: false);
+                var barBg = CreateSpriteCard("UpgBarBg", row.transform, _pillSoft, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(35f, -16f), new Vector2(230f, 22f));
                 var fill = CreateFillBar("UpgFill", barBg.transform, AccentGreen);
 
-                var btn = CreateGlossyButton("BuyBtn", row.transform, _btnGold, "● 15", DarkInk, new Vector2(310f, 2f), new Vector2(224f, 68f), () =>
+                var btn = CreateGlossyButton("BuyBtn", row.transform, _btnGold, "15", InkDark, new Vector2(310f, 2f), new Vector2(224f, 66f), () =>
                 {
                     if (SaveManager.TryPurchaseUpgrade(_previewCannon, cat, out _))
                         RefreshHangar();
@@ -348,34 +365,29 @@ namespace BallBlastMania.UI
         }
 
         // =========================================================================
-        // 5. LEVEL SELECT (Difficulty Color-Coded Cards + Stars)
+        // 5. LEVEL SELECT (Clean Bright White & Color-Coded Difficulty Cards)
         // =========================================================================
         private void BuildLevelSelect()
         {
-            _levelsPanel = CreatePanel("LevelsPanel", _root, new Color(0.03f, 0.05f, 0.12f, 0.94f));
-            var top = CreateSpriteCard("LevelsTop", _levelsPanel.transform, _glassDark, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(960f, 110f));
-            CreateGlossyButton("BackBtn", top.transform, _btnSlate, "< BACK", Color.white, new Vector2(-360f, 2f), new Vector2(190f, 76f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 28);
-            CreateOutlinedText("LevelsTitle", top.transform, "SELECT LEVEL", 46, Color.white, TextAlignmentOptions.Center, new Vector2(60f, 0f), new Vector2(560f, 70f));
+            _levelsPanel = CreatePanel("LevelsPanel", _root, new Color(0.88f, 0.95f, 1.0f, 0.94f));
+            var top = CreateSpriteCard("LevelsTop", _levelsPanel.transform, _cardWhite, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(960f, 108f));
+            CreateGlossyButton("BackBtn", top.transform, _btnWhite, "< BACK", InkDark, new Vector2(-360f, 2f), new Vector2(190f, 74f), () => _game.SetScreenState(AppScreenState.MainMenu), out _, 28);
+            CreateText("LevelsTitle", top.transform, "SELECT LEVEL", 46, InkDark, TextAlignmentOptions.Center, new Vector2(60f, 0f), new Vector2(560f, 70f), outline: false);
 
             var scrollGo = new GameObject("LevelsScroll");
             scrollGo.transform.SetParent(_levelsPanel.transform, false);
             var sRect = scrollGo.AddComponent<RectTransform>();
-            sRect.anchorMin = new Vector2(0.5f, 0.5f);
-            sRect.anchorMax = new Vector2(0.5f, 0.5f);
-            sRect.anchoredPosition = new Vector2(0f, -75f);
-            sRect.sizeDelta = new Vector2(960f, 1520f);
+            sRect.anchorMin = new Vector2(0.5f, 0.5f); sRect.anchorMax = new Vector2(0.5f, 0.5f);
+            sRect.anchoredPosition = new Vector2(0f, -75f); sRect.sizeDelta = new Vector2(960f, 1520f);
             var scroll = scrollGo.AddComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
+            scroll.horizontal = false; scroll.vertical = true;
             scrollGo.AddComponent<RectMask2D>();
 
             var content = new GameObject("Content");
             content.transform.SetParent(scrollGo.transform, false);
             var cRect = content.AddComponent<RectTransform>();
-            cRect.anchorMin = new Vector2(0.5f, 1f);
-            cRect.anchorMax = new Vector2(0.5f, 1f);
-            cRect.pivot = new Vector2(0.5f, 1f);
-            cRect.sizeDelta = new Vector2(940f, 2200f);
+            cRect.anchorMin = new Vector2(0.5f, 1f); cRect.anchorMax = new Vector2(0.5f, 1f);
+            cRect.pivot = new Vector2(0.5f, 1f); cRect.sizeDelta = new Vector2(940f, 2200f);
 
             var grid = content.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(215f, 225f);
@@ -385,36 +397,34 @@ namespace BallBlastMania.UI
             grid.childAlignment = TextAnchor.UpperCenter;
             grid.padding = new RectOffset(10, 10, 20, 40);
 
-            var csf = content.AddComponent<ContentSizeFitter>();
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = cRect;
             _levelsGridContent = content.transform;
         }
 
         // =========================================================================
-        // 6. SETTINGS
+        // 6. SETTINGS (Clean White Modal)
         // =========================================================================
         private void BuildSettings()
         {
-            _settingsPanel = CreatePanel("SettingsPanel", _root, new Color(0.03f, 0.05f, 0.12f, 0.88f));
-            var card = CreateSpriteCard("SettingsCard", _settingsPanel.transform, _glassCyan, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 940f));
+            _settingsPanel = CreatePanel("SettingsPanel", _root, new Color(0.08f, 0.14f, 0.24f, 0.48f));
+            var card = CreateSpriteCard("SettingsCard", _settingsPanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 940f));
             card.AddComponent<PanelPopIn>();
-            CreateOutlinedText("SetTitle", card.transform, "SETTINGS", 56, Color.white, TextAlignmentOptions.Center, new Vector2(0f, 365f), new Vector2(600f, 80f));
+            CreateText("SetTitle", card.transform, "SETTINGS", 56, InkDark, TextAlignmentOptions.Center, new Vector2(0f, 365f), new Vector2(600f, 80f), outline: false);
 
-            CreateGlossyButton("SoundBtn", card.transform, _btnSlate, "SOUND: ON", Color.white, new Vector2(0f, 205f), new Vector2(680f, 110f), () =>
+            CreateGlossyButton("SoundBtn", card.transform, _btnWhite, "SOUND: ON", InkDark, new Vector2(0f, 205f), new Vector2(680f, 108f), () =>
             {
                 SaveManager.SoundEnabled = !SaveManager.SoundEnabled;
                 RefreshSettings();
             }, out _soundToggleLabel, 34);
 
-            CreateGlossyButton("VibBtn", card.transform, _btnSlate, "VIBRATION: ON", Color.white, new Vector2(0f, 65f), new Vector2(680f, 110f), () =>
+            CreateGlossyButton("VibBtn", card.transform, _btnWhite, "VIBRATION: ON", InkDark, new Vector2(0f, 65f), new Vector2(680f, 108f), () =>
             {
                 SaveManager.VibrationEnabled = !SaveManager.VibrationEnabled;
                 RefreshSettings();
             }, out _vibToggleLabel, 34);
 
-            CreateGlossyButton("ThemeBtn", card.transform, _btnCyan, "3D THEME: SPACE DARK", DarkInk, new Vector2(0f, -75f), new Vector2(680f, 110f), () =>
+            CreateGlossyButton("ThemeBtn", card.transform, _btnSky, "WORLD: SUNNY MEADOW", Color.white, new Vector2(0f, -75f), new Vector2(680f, 108f), () =>
             {
                 var themes = (GameThemeId[])Enum.GetValues(typeof(GameThemeId));
                 int next = ((int)SaveManager.SelectedTheme + 1) % themes.Length;
@@ -431,35 +441,35 @@ namespace BallBlastMania.UI
                 RefreshMenuData();
             }, out _, 30);
 
-            CreateGlossyButton("CloseSetBtn", card.transform, _btnGreen, "DONE", DarkInk, new Vector2(0f, -360f), new Vector2(520f, 110f), () =>
+            CreateGlossyButton("CloseSetBtn", card.transform, _btnGreen, "DONE", Color.white, new Vector2(0f, -360f), new Vector2(520f, 108f), () =>
             {
                 _game.SetScreenState(AppScreenState.MainMenu);
             }, out _, 38);
         }
 
         // =========================================================================
-        // 7. LEVEL COMPLETE & GAME OVER (2x2 Glossy Stat Tiles + Pop-In Animation)
+        // 7. LEVEL COMPLETE & GAME OVER (Pure White Celebration Cards + 2x2 Stat Tiles)
         // =========================================================================
         private void BuildLevelComplete()
         {
-            _levelCompletePanel = CreatePanel("LevelCompletePanel", _root, new Color(0.02f, 0.06f, 0.12f, 0.86f));
-            var card = CreateSpriteCard("LCCard", _levelCompletePanel.transform, _glassCyan, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 1020f));
+            _levelCompletePanel = CreatePanel("LevelCompletePanel", _root, new Color(0.08f, 0.16f, 0.28f, 0.52f));
+            var card = CreateSpriteCard("LCCard", _levelCompletePanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 1020f));
             card.AddComponent<PanelPopIn>();
 
-            _lcTitle = CreateOutlinedText("LCTitle", card.transform, "LEVEL CLEARED!", 56, AccentGreen, TextAlignmentOptions.Center, new Vector2(0f, 400f), new Vector2(780f, 84f));
-            _lcStars = CreateOutlinedText("LCStars", card.transform, "★ ★ ★", 98, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 275f), new Vector2(640f, 120f));
+            _lcTitle = CreateText("LCTitle", card.transform, "LEVEL CLEARED!", 56, AccentGreen, TextAlignmentOptions.Center, new Vector2(0f, 400f), new Vector2(780f, 84f), outline: false);
+            _lcStars = CreateText("LCStars", card.transform, "3 / 3 STARS!", 58, AccentGold, TextAlignmentOptions.Center, new Vector2(0f, 275f), new Vector2(640f, 100f), outline: false);
 
-            _lcScoreVal = CreateStatTile(card.transform, "SCORE", "0", AccentCyan, new Vector2(-195f, 95f));
+            _lcScoreVal = CreateStatTile(card.transform, "SCORE", "0", AccentSky, new Vector2(-195f, 95f));
             _lcCoinsVal = CreateStatTile(card.transform, "COINS", "+0", AccentGold, new Vector2(195f, 95f));
             _lcComboVal = CreateStatTile(card.transform, "MAX COMBO", "x1", AccentGreen, new Vector2(-195f, -55f));
-            _lcAccVal   = CreateStatTile(card.transform, "ACCURACY", "0%", Color.white, new Vector2(195f, -55f));
+            _lcAccVal   = CreateStatTile(card.transform, "ACCURACY", "0%", InkDark, new Vector2(195f, -55f));
 
-            CreateGlossyButton("NextLvlBtn", card.transform, _btnGreen, "NEXT LEVEL  ▶", DarkInk, new Vector2(0f, -245f), new Vector2(660f, 128f), () =>
+            CreateGlossyButton("NextLvlBtn", card.transform, _btnGreen, "NEXT LEVEL", Color.white, new Vector2(0f, -245f), new Vector2(660f, 128f), () =>
             {
                 _game.StartLevel(_lastCompletedLevel + 1, SaveManager.SelectedCannon);
             }, out _, 42, enablePulse: true);
 
-            CreateGlossyButton("LCMenuBtn", card.transform, _btnSlate, "MAIN MENU", Color.white, new Vector2(0f, -395f), new Vector2(520f, 98f), () =>
+            CreateGlossyButton("LCMenuBtn", card.transform, _btnWhite, "MAIN MENU", InkDark, new Vector2(0f, -395f), new Vector2(520f, 96f), () =>
             {
                 _game.SetScreenState(AppScreenState.MainMenu);
             }, out _, 34);
@@ -467,28 +477,28 @@ namespace BallBlastMania.UI
 
         private void BuildGameOver()
         {
-            _gameOverPanel = CreatePanel("GameOverPanel", _root, new Color(0.08f, 0.02f, 0.05f, 0.86f));
-            var card = CreateSpriteCard("GOCard", _gameOverPanel.transform, _glassCoral, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 1020f));
+            _gameOverPanel = CreatePanel("GameOverPanel", _root, new Color(0.14f, 0.06f, 0.10f, 0.55f));
+            var card = CreateSpriteCard("GOCard", _gameOverPanel.transform, _cardWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 1020f));
             card.AddComponent<PanelPopIn>();
 
-            _goTitle = CreateOutlinedText("GOTitle", card.transform, "GAME OVER", 62, AccentCoral, TextAlignmentOptions.Center, new Vector2(0f, 400f), new Vector2(760f, 88f));
+            _goTitle = CreateText("GOTitle", card.transform, "GAME OVER", 62, AccentCoral, TextAlignmentOptions.Center, new Vector2(0f, 400f), new Vector2(760f, 88f), outline: false);
 
-            _goScoreVal = CreateStatTile(card.transform, "SCORE", "0", AccentCyan, new Vector2(-195f, 210f));
+            _goScoreVal = CreateStatTile(card.transform, "SCORE", "0", AccentSky, new Vector2(-195f, 210f));
             _goCoinsVal = CreateStatTile(card.transform, "COINS SAVED", "+0", AccentGold, new Vector2(195f, 210f));
             _goComboVal = CreateStatTile(card.transform, "MAX COMBO", "x1", AccentGreen, new Vector2(-195f, 60f));
-            _goAccVal   = CreateStatTile(card.transform, "ACCURACY", "0%", Color.white, new Vector2(195f, 60f));
+            _goAccVal   = CreateStatTile(card.transform, "ACCURACY", "0%", InkDark, new Vector2(195f, 60f));
 
-            CreateGlossyButton("ReviveBtn", card.transform, _btnGold, "REVIVE + SHIELD", DarkInk, new Vector2(0f, -120f), new Vector2(660f, 118f), () =>
+            CreateGlossyButton("ReviveBtn", card.transform, _btnGold, "REVIVE + SHIELD", InkDark, new Vector2(0f, -120f), new Vector2(660f, 118f), () =>
             {
                 _game.RevivePlayer();
             }, out _, 38, enablePulse: true);
 
-            CreateGlossyButton("RetryBtn", card.transform, _btnCyan, "RETRY LEVEL", DarkInk, new Vector2(0f, -260f), new Vector2(660f, 106f), () =>
+            CreateGlossyButton("RetryBtn", card.transform, _btnSky, "RETRY LEVEL", Color.white, new Vector2(0f, -260f), new Vector2(660f, 106f), () =>
             {
                 _game.StartLevel(_lastFailedLevel, SaveManager.SelectedCannon);
             }, out _, 36);
 
-            CreateGlossyButton("GOMenuBtn", card.transform, _btnSlate, "MAIN MENU", Color.white, new Vector2(0f, -395f), new Vector2(520f, 94f), () =>
+            CreateGlossyButton("GOMenuBtn", card.transform, _btnWhite, "MAIN MENU", InkDark, new Vector2(0f, -395f), new Vector2(520f, 94f), () =>
             {
                 _game.SetScreenState(AppScreenState.MainMenu);
             }, out _, 32);
@@ -496,9 +506,9 @@ namespace BallBlastMania.UI
 
         private TextMeshProUGUI CreateStatTile(Transform parent, string label, string value, Color valueColor, Vector2 pos)
         {
-            var tile = CreateSpriteCard($"Stat_{label}", parent, _glassDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(360f, 124f));
-            CreateOutlinedText("Lbl", tile.transform, label, 22, TextMuted, TextAlignmentOptions.Center, new Vector2(0f, 30f), new Vector2(330f, 34f));
-            return CreateOutlinedText("Val", tile.transform, value, 44, valueColor, TextAlignmentOptions.Center, new Vector2(0f, -18f), new Vector2(330f, 56f));
+            var tile = CreateSpriteCard($"Stat_{label}", parent, _cardSky, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(360f, 124f));
+            CreateText("Lbl", tile.transform, label, 22, InkMuted, TextAlignmentOptions.Center, new Vector2(0f, 30f), new Vector2(330f, 34f), outline: false);
+            return CreateText("Val", tile.transform, value, 44, valueColor, TextAlignmentOptions.Center, new Vector2(0f, -18f), new Vector2(330f, 56f), outline: false);
         }
 
         // =========================================================================
@@ -523,7 +533,7 @@ namespace BallBlastMania.UI
         {
             _lastCompletedLevel = level;
             _lcTitle.text = $"LEVEL {level} CLEARED!";
-            _lcStars.text = stars switch { 3 => "★ ★ ★", 2 => "★ ★ ☆", _ => "★ ☆ ☆" };
+            _lcStars.text = $"{stars} / 3 STARS EARNED!";
             _lcScoreVal.text = score.ToString("N0");
             _lcCoinsVal.text = $"+{coins}";
             _lcComboVal.text = $"x{Mathf.Max(1, stats.MaxCombo)}";
@@ -546,15 +556,15 @@ namespace BallBlastMania.UI
             var cfg = LevelDatabase.GetLevel(curLvl);
             var diff = LevelDatabase.GetDifficulty(curLvl);
 
-            _menuStarsText.text = $"★  {SaveManager.TotalStars}";
-            _menuCoinsText.text = $"●  {SaveManager.TotalCoins}";
-            _menuPlayLabel.text = $"▶  PLAY LEVEL {curLvl}";
+            _menuStarsText.text = SaveManager.TotalStars.ToString();
+            _menuCoinsText.text = SaveManager.TotalCoins.ToString();
+            _menuPlayLabel.text = $"PLAY LEVEL {curLvl}";
             _menuPlaySubLabel.text = $"{diff.Label().ToUpper()} • {LevelDatabase.GetLevelTypeBadge(cfg.LevelType)}";
             _menuCannonBadge.text = $"CANNON: {CannonDatabase.Get(SaveManager.SelectedCannon).DisplayName.ToUpper()}";
 
             int daily = SaveManager.GetDailyRewardAmount();
             _dailyRewardBtn.interactable = daily > 0;
-            _dailyRewardLabel.text = daily > 0 ? $"DAILY GIFT: +{daily} COINS" : "DAILY GIFT CLAIMED ✓";
+            _dailyRewardLabel.text = daily > 0 ? $"DAILY GIFT: +{daily} COINS" : "DAILY GIFT CLAIMED";
         }
 
         private void CycleCannon(int delta)
@@ -582,15 +592,15 @@ namespace BallBlastMania.UI
 
             _hangarTitle.text = spec.DisplayName.ToUpper();
             _hangarBonus.text = spec.BonusDescription;
-            _hangarStars.text = $"★ {SaveManager.TotalStars}";
-            _hangarCoins.text = $"● {SaveManager.TotalCoins}";
+            _hangarStars.text = SaveManager.TotalStars.ToString();
+            _hangarCoins.text = SaveManager.TotalCoins.ToString();
 
             bool unlocked = SaveManager.IsCannonUnlocked(_previewCannon);
             bool equipped = SaveManager.SelectedCannon == _previewCannon;
 
-            if (equipped) { _hangarActionText.text = "EQUIPPED ✓"; _hangarActionBtn.interactable = false; }
+            if (equipped) { _hangarActionText.text = "EQUIPPED"; _hangarActionBtn.interactable = false; }
             else if (unlocked) { _hangarActionText.text = "EQUIP CANNON"; _hangarActionBtn.interactable = true; }
-            else { _hangarActionText.text = $"UNLOCK (★ {spec.StarCost})"; _hangarActionBtn.interactable = SaveManager.TotalStars >= spec.StarCost; }
+            else { _hangarActionText.text = $"UNLOCK ({spec.StarCost} STARS)"; _hangarActionBtn.interactable = SaveManager.TotalStars >= spec.StarCost; }
 
             var upg = SaveManager.GetCannonUpgrades(_previewCannon);
             foreach (var kvp in _upgRows)
@@ -605,7 +615,7 @@ namespace BallBlastMania.UI
                 kvp.Value.fill.fillAmount = (float)lv / Mathf.Max(1, max);
                 if (cost.HasValue)
                 {
-                    kvp.Value.cost.text = $"● {cost.Value}";
+                    kvp.Value.cost.text = $"{cost.Value} COINS";
                     kvp.Value.btn.interactable = unlocked && SaveManager.TotalCoins >= cost.Value;
                 }
                 else
@@ -632,25 +642,25 @@ namespace BallBlastMania.UI
                 bool unlocked = lvl <= maxUnlocked;
                 int stars = SaveManager.GetLevelStars(lvl);
 
-                Sprite cardSprite = !unlocked ? _glassDark
-                    : (cfg.IsBoss ? _glassCoral : (diff == Difficulty.Easy ? _glassCyan : (diff == Difficulty.Medium ? _glassGold : _glassCoral)));
+                Sprite cardSprite = !unlocked ? _cardCream
+                    : (cfg.IsBoss ? _cardCoral : (diff == Difficulty.Easy ? _cardWhite : (diff == Difficulty.Medium ? _cardGold : _cardCoral)));
 
                 var btnGo = new GameObject($"Lvl_{lvl}");
                 btnGo.transform.SetParent(_levelsGridContent, false);
                 var img = btnGo.AddComponent<Image>();
                 img.sprite = cardSprite;
                 img.type = Image.Type.Sliced;
-                img.color = unlocked ? Color.white : new Color(0.55f, 0.58f, 0.65f, 0.7f);
+                img.color = unlocked ? Color.white : new Color(0.86f, 0.89f, 0.94f, 0.85f);
 
                 var btn = btnGo.AddComponent<Button>();
                 btn.interactable = unlocked;
                 btn.onClick.AddListener(() => _game.StartLevel(captured, SaveManager.SelectedCannon));
                 if (unlocked) btnGo.AddComponent<ArcadeButtonAnimator>();
 
-                CreateOutlinedText("Num", btnGo.transform, unlocked ? lvl.ToString() : $"L{lvl}", 52, unlocked ? Color.white : TextMuted, TextAlignmentOptions.Center, new Vector2(0f, 36f), new Vector2(180f, 64f));
-                CreateOutlinedText("Badge", btnGo.transform, LevelDatabase.GetLevelTypeBadge(cfg.LevelType), 18, cfg.IsBoss ? AccentGold : AccentCyan, TextAlignmentOptions.Center, new Vector2(0f, -20f), new Vector2(195f, 32f));
-                string starStr = stars switch { 3 => "★★★", 2 => "★★☆", 1 => "★☆☆", _ => unlocked ? "☆☆☆" : "LOCKED" };
-                CreateOutlinedText("Stars", btnGo.transform, starStr, 26, stars > 0 ? AccentGold : TextMuted, TextAlignmentOptions.Center, new Vector2(0f, -68f), new Vector2(190f, 38f));
+                CreateText("Num", btnGo.transform, unlocked ? lvl.ToString() : $"L{lvl}", 52, unlocked ? InkDark : InkMuted, TextAlignmentOptions.Center, new Vector2(0f, 36f), new Vector2(180f, 64f), outline: false);
+                CreateText("Badge", btnGo.transform, LevelDatabase.GetLevelTypeBadge(cfg.LevelType), 18, cfg.IsBoss ? AccentCoral : AccentSky, TextAlignmentOptions.Center, new Vector2(0f, -20f), new Vector2(195f, 32f), outline: false);
+                string starStr = unlocked ? $"{stars}/3 STARS" : "LOCKED";
+                CreateText("Stars", btnGo.transform, starStr, 20, stars > 0 ? AccentGold : InkMuted, TextAlignmentOptions.Center, new Vector2(0f, -66f), new Vector2(190f, 34f), outline: false);
             }
         }
 
@@ -658,7 +668,14 @@ namespace BallBlastMania.UI
         {
             _soundToggleLabel.text = $"SOUND: {(SaveManager.SoundEnabled ? "ON" : "OFF")}";
             _vibToggleLabel.text = $"VIBRATION: {(SaveManager.VibrationEnabled ? "ON" : "OFF")}";
-            _themeLabel.text = $"3D THEME: {SaveManager.SelectedTheme.ToString().ToUpper()}";
+            string worldName = SaveManager.SelectedTheme switch
+            {
+                GameThemeId.SunsetForge => "SUNSET BEACH",
+                GameThemeId.RoyalGold => "ALPINE SNOW",
+                GameThemeId.NeonCyber => "CANDY SKY",
+                _ => "SUNNY MEADOW"
+            };
+            _themeLabel.text = $"WORLD: {worldName}";
         }
 
         private void Update()
@@ -682,7 +699,7 @@ namespace BallBlastMania.UI
                 _hudScoreText.transform.localScale = Vector3.one * (1f + _scorePunch);
             }
 
-            _hudCoinsText.text = $"● {_game.CoinsCollected}";
+            _hudCoinsText.text = _game.CoinsCollected.ToString();
             _hudProgressFill.fillAmount = Mathf.Lerp(_hudProgressFill.fillAmount, _game.LevelProgress, 10f * dt);
 
             int mult = _game.ComboMultiplier;
@@ -694,14 +711,11 @@ namespace BallBlastMania.UI
             if (mult > 1)
             {
                 _hudComboText.text = mult >= 5 ? $"x{mult} FEVER!!" : $"x{mult} COMBO!";
-                _hudComboText.color = mult >= 5 ? AccentCoral : (mult >= 3 ? AccentGold : AccentCyan);
+                _hudComboText.color = mult >= 5 ? AccentCoral : (mult >= 3 ? AccentGold : AccentSky);
                 _comboPunch = Mathf.Lerp(_comboPunch, 0f, 12f * dt);
                 _hudComboText.transform.localScale = Vector3.one * (1f + _comboPunch);
             }
-            else
-            {
-                _hudComboText.text = "";
-            }
+            else _hudComboText.text = "";
 
             _hudBossBar.SetActive(_game.HasActiveBoss);
             if (_game.HasActiveBoss) _hudBossFill.fillAmount = Mathf.Lerp(_hudBossFill.fillAmount, _game.BossHpRatio, 12f * dt);
@@ -714,14 +728,11 @@ namespace BallBlastMania.UI
                 _hudPowerUpFill.fillAmount = _game.PowerUpMaxTimer > 0f ? _game.PowerUpTimer / _game.PowerUpMaxTimer : 0f;
                 _hudPowerUpLabel.text = $"{spec.Label} ({_game.PowerUpTimer:0.0}s)";
             }
-            else
-            {
-                _hudPowerUpBar.SetActive(false);
-            }
+            else _hudPowerUpBar.SetActive(false);
         }
 
         // =========================================================================
-        // 9. GLOSSY UI BUILDER HELPERS
+        // 9. UI BUILDER HELPERS
         // =========================================================================
         private GameObject CreatePanel(string name, Transform parent, Color bgColor)
         {
@@ -748,6 +759,18 @@ namespace BallBlastMania.UI
             return go;
         }
 
+        private Image CreateIcon(string name, Transform parent, Sprite sprite, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchoredPosition = pos; rt.sizeDelta = size;
+            var img = go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            return img;
+        }
+
         private Image CreateFillBar(string name, Transform parent, Color color)
         {
             var go = new GameObject(name);
@@ -756,7 +779,7 @@ namespace BallBlastMania.UI
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(4f, 4f); rt.offsetMax = new Vector2(-4f, -4f);
             var img = go.AddComponent<Image>();
-            img.sprite = _pillDark;
+            img.sprite = _pillWhite;
             img.type = Image.Type.Filled;
             img.fillMethod = Image.FillMethod.Horizontal;
             img.fillAmount = 0f;
@@ -764,7 +787,7 @@ namespace BallBlastMania.UI
             return img;
         }
 
-        private TextMeshProUGUI CreateOutlinedText(string name, Transform parent, string text, float size, Color color, TextAlignmentOptions align, Vector2 pos, Vector2 boxSize)
+        private TextMeshProUGUI CreateText(string name, Transform parent, string text, float size, Color color, TextAlignmentOptions align, Vector2 pos, Vector2 boxSize, bool outline)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -777,8 +800,11 @@ namespace BallBlastMania.UI
             tmp.alignment = align;
             tmp.fontStyle = FontStyles.Bold;
             tmp.textWrappingMode = TextWrappingModes.Normal;
-            tmp.outlineWidth = 0.22f;
-            tmp.outlineColor = new Color32(6, 10, 20, 220);
+            if (outline)
+            {
+                tmp.outlineWidth = 0.22f;
+                tmp.outlineColor = new Color32(14, 42, 78, 225);
+            }
             return tmp;
         }
 
@@ -792,8 +818,7 @@ namespace BallBlastMania.UI
             var anim = go.AddComponent<ArcadeButtonAnimator>();
             anim.enablePulse = enablePulse;
 
-            tmpOut = CreateOutlinedText("Label", go.transform, label, fontSize, textCol, TextAlignmentOptions.Center, new Vector2(0f, 5f), size - new Vector2(24f, 16f));
-            if (textCol == DarkInk) tmpOut.outlineWidth = 0f;
+            tmpOut = CreateText("Label", go.transform, label, fontSize, textCol, TextAlignmentOptions.Center, new Vector2(0f, 5f), size - new Vector2(24f, 16f), outline: textCol == Color.white);
             return btn;
         }
     }
