@@ -742,6 +742,116 @@
       grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
+
+    /* Testing Stage Inspector Modal */
+    .hero-chips {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .hero-chips .cannon-chip { margin-top: 0; }
+    .test-lvl-chip {
+      border-color: rgba(255, 200, 0, 0.58) !important;
+      color: #fde68a !important;
+    }
+
+    .levels-card {
+      max-width: 368px;
+      max-height: 82%;
+      padding: 18px 14px 16px;
+      gap: 10px;
+    }
+    .levels-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .levels-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border-bottom-width: 4px;
+      font-size: 18px;
+      padding: 0;
+    }
+    .levels-grid {
+      width: 100%;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-right: 4px;
+      max-height: 440px;
+    }
+    .levels-grid::-webkit-scrollbar { width: 5px; }
+    .levels-grid::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.4); border-radius: 99px; }
+
+    .lvl-tile {
+      appearance: none;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #25366e 0%, #151e42 100%);
+      border: 2px solid rgba(0, 229, 255, 0.42);
+      border-bottom: 4px solid #090d24;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: transform 0.14s var(--spring), filter 0.12s ease;
+    }
+    .lvl-tile:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    .lvl-tile:active { transform: translateY(2px); }
+    .lvl-tile.boss {
+      background: linear-gradient(180deg, #5c1934 0%, #2a0a1a 100%);
+      border-color: rgba(255, 75, 110, 0.72);
+    }
+    .lvl-tile.special {
+      border-color: rgba(255, 200, 0, 0.65);
+    }
+    .lvl-tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .lvl-num {
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      color: #ffffff;
+      -webkit-text-stroke: 1px #070b1a;
+      paint-order: stroke fill;
+    }
+    .lvl-diff {
+      font-size: 9px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(7, 11, 26, 0.65);
+      color: #7dd3fc;
+    }
+    .lvl-tile.boss .lvl-diff { color: #fda4af; }
+    .lvl-mode {
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffe047;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lvl-desc {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      line-height: 1.25;
+    }
   </style>
 </head>
 <body>
@@ -784,10 +894,16 @@
             <div class="logo-main">BALL BLAST<br/>MANIA</div>
           </div>
           <div class="logo-sub-ribbon" id="home-stage-badge">STAGE 1 • ARCADE</div>
-          <button class="cannon-chip" id="btn-cycle-cannon" type="button" title="Switch 3D Cannon">
-            <span id="home-cannon-name">CLASSIC CANNON</span>
-            <span style="color:#00e5ff;">&#9656;</span>
-          </button>
+          <div class="hero-chips">
+            <button class="cannon-chip" id="btn-cycle-cannon" type="button" title="Switch 3D Cannon">
+              <span id="home-cannon-name">CLASSIC CANNON</span>
+              <span style="color:#00e5ff;">&#9656;</span>
+            </button>
+            <button class="cannon-chip test-lvl-chip" id="btn-open-levels" type="button" title="Inspect & Test Any Level">
+              <span>LEVELS (TEST)</span>
+              <span style="color:#ffc800;">&#9662;</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -897,9 +1013,23 @@
         </div>
       </div>
     </div>
+
+    <!-- TESTING LEVELS INSPECTOR MODAL -->
+    <div class="modal-backdrop" id="levels-modal">
+      <div class="modal-card levels-card">
+        <div class="levels-header">
+          <div>
+            <div class="arcade-title" style="font-size:22px;line-height:1;">LEVELS (TEST)</div>
+            <div style="font-size:11px;font-weight:800;color:#93c5fd;margin-top:2px;">Tap any stage to inspect &amp; play immediately</div>
+          </div>
+          <button class="toy-btn btn-coral levels-close-btn" id="btn-close-levels" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="levels-grid" id="levels-grid"></div>
+      </div>
+    </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=13"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=14"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -1105,11 +1235,37 @@
               void card.offsetWidth;
               card.classList.add('popped');
             }
+          } else if (type === 'levelsCatalog') {
+            renderLevelsCatalog(data && data.levels ? data.levels : []);
           } else if (type === 'runEnded') {
             showResultModal(data);
           }
         }
       };
+
+      function renderLevelsCatalog(levels) {
+        const grid = document.getElementById('levels-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        levels.forEach((item) => {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.className = 'lvl-tile' + (item.isBoss ? ' boss' : (item.mode !== 'ARCADE' ? ' special' : ''));
+          tile.innerHTML =
+            '<div class="lvl-tile-top"><span class="lvl-num">LVL ' + item.level + '</span><span class="lvl-diff">' + item.difficulty + '</span></div>' +
+            '<div class="lvl-mode">' + item.mode + '</div>' +
+            '<div class="lvl-desc">' + item.desc + ' • HP ' + item.hp + '</div>';
+          tile.addEventListener('click', () => {
+            document.getElementById('levels-modal').classList.remove('active');
+            document.getElementById('hud-score').textContent = '0';
+            document.getElementById('hud-coins').textContent = '0';
+            document.getElementById('hud-progress').style.width = '0%';
+            document.getElementById('hud-combo').classList.remove('active');
+            sendToUnity('WebStartSpecificLevel', item.level);
+          });
+          grid.appendChild(tile);
+        });
+      }
 
       function applySnapshot(s) {
         latestSnap = s;
@@ -1195,6 +1351,8 @@
       document.getElementById('upg-firePower').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'firePower'));
       document.getElementById('upg-coinValue').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'coinValue'));
       document.getElementById('btn-cycle-cannon').addEventListener('click', () => sendToUnity('WebCycleCannon', 1));
+      document.getElementById('btn-open-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.add('active'));
+      document.getElementById('btn-close-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.remove('active'));
 
       document.getElementById('btn-pause').addEventListener('click', () => sendToUnity('WebPauseGame'));
       document.getElementById('btn-resume').addEventListener('click', () => sendToUnity('WebResumeGame'));
@@ -1213,9 +1371,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=13",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=13",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=13",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=14",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=14",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=14",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},

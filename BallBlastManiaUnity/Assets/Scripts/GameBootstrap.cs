@@ -69,11 +69,20 @@ namespace BallBlastMania
         }
 
         // ===== WebGL SendMessage Entry Points =====
-        public void WebRequestState() => _webBridge?.EmitFullSnapshot();
+        public void WebRequestState()
+        {
+            _webBridge?.EmitLevelsCatalog();
+            _webBridge?.EmitFullSnapshot();
+        }
 
         public void WebStartGame()
         {
             if (_gm != null) _gm.StartLevel(SaveManager.CurrentLevel, SaveManager.SelectedCannon);
+        }
+
+        public void WebStartSpecificLevel(int levelNumber)
+        {
+            if (_gm != null) _gm.StartLevel(Mathf.Max(1, levelNumber), SaveManager.SelectedCannon);
         }
 
         public void WebPlayAgain()

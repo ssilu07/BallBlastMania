@@ -51,7 +51,9 @@ namespace BallBlastMania.UI
             int? powerCost = CannonUpgrades.GetCost(UpgradeCategory.Dps, powerLvl);
             int? coinCost = CannonUpgrades.GetCost(UpgradeCategory.CoinValue, coinLvl);
 
-            int lvl = SaveManager.CurrentLevel;
+            int lvl = (_game.ScreenState != AppScreenState.MainMenu && _game.CurrentLevelConfig.LevelNumber > 0)
+                ? _game.CurrentLevelConfig.LevelNumber
+                : SaveManager.CurrentLevel;
             var cfg = LevelDatabase.GetLevel(lvl);
             string diffLabel = LevelDatabase.GetDifficulty(lvl).Label();
             string modeBadge = LevelDatabase.GetLevelTypeBadge(cfg.LevelType);
@@ -142,6 +144,49 @@ namespace BallBlastMania.UI
         {
             BallBlast_EmitUiEvent("upgraded", $"{{\"category\":\"{Escape(categoryKey)}\"}}");
             EmitFullSnapshot();
+        }
+
+        public void EmitLevelsCatalog(int maxLevel = 30)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"levels\":[");
+            for (int i = 1; i <= maxLevel; i++)
+            {
+                if (i > 1) sb.Append(',');
+                var cfg = LevelDatabase.GetLevel(i);
+                string diff = LevelDatabase.GetDifficulty(i).Label();
+                string mode = LevelDatabase.GetLevelTypeBadge(cfg.LevelType);
+                string desc = cfg.LevelType switch
+                {
+                    LevelType.SnakeChain => $"{cfg.BallCount}-Seg Snake (Neon+Gem)",
+                    LevelType.GoldenWave => $"{cfg.BallCount} Gold Ore Balls (3x Coins)",
+                    LevelType.Armored => $"{cfg.BallCount} Iron-Band Granite",
+                    LevelType.TetrisDrop => $"{cfg.BallCount} Block Rows",
+                    LevelType.MeteorShower => $"{cfg.BallCount} Spiked Bomb Meteors",
+                    LevelType.Rain => $"{cfg.BallCount} Fast Crystal Drops",
+                    LevelType.Pinball => $"{cfg.BallCount} Neon Gyro Ricochet",
+                    LevelType.GravityPulse => $"{cfg.BallCount} Antigravity Neon Gyros",
+                    LevelType.Boss => "Titan Boss V2",
+                    LevelType.MiniBossDuo => "Twin Mini Bosses",
+                    LevelType.BossSpawner => "Boss Core + Minions",
+                    LevelType.Titan => "Giant Titan Boss V2",
+                    LevelType.SplitFrenzy => "Giant 3-Way Splitter",
+                    LevelType.MixedWave => $"{cfg.BallCount} Mixed 3D Balls",
+                    LevelType.SpeedRush => $"{cfg.BallCount} Spiked Speed Rush",
+                    LevelType.Growing => $"{cfg.BallCount} Growing Frost/Crystal",
+                    LevelType.Zigzag => $"{cfg.BallCount} Weaving Zigzag Balls",
+                    LevelType.BouncyChaos => $"{cfg.BallCount} Super-Bounce Spiked",
+                    LevelType.Duel => $"{cfg.BallCount} Escalating 1v1 Duel",
+                    _ => $"{cfg.BallCount} Balls ({cfg.FormationType})"
+                };
+
+                sb.AppendFormat(
+                    CultureInfo.InvariantCulture,
+                    "{{\"level\":{0},\"mode\":\"{1}\",\"difficulty\":\"{2}\",\"desc\":\"{3}\",\"hp\":{4},\"isBoss\":{5}}}",
+                    i, Escape(mode), Escape(diff), Escape(desc), cfg.BaseHp, cfg.IsBoss ? "true" : "false");
+            }
+            sb.Append("]}");
+            BallBlast_EmitUiEvent("levelsCatalog", sb.ToString());
         }
 
         private static string Escape(string s) => string.IsNullOrEmpty(s) ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"");
