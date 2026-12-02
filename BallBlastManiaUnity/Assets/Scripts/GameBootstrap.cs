@@ -1,3 +1,4 @@
+using System;
 using BallBlastMania.Core;
 using BallBlastMania.Data;
 using BallBlastMania.UI;
@@ -9,7 +10,8 @@ namespace BallBlastMania
     /// <summary>
     /// Single-component scene bootstrap for BallBlastMania 3D.
     /// Wires Arena3DEnvironment, VFX3DManager, ProceduralAudioManager,
-    /// Cannon3DController, GameManager, and GameUIManager cleanly at startup.
+    /// Cannon3DController, GameManager, WebGLUiBridge, and GameUIManager.
+    /// Also acts as the clean SendMessage target for the WebGL Arcade UI shell.
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
@@ -18,6 +20,10 @@ namespace BallBlastMania
 
         [Header("Optional Custom 3D Cannon Prefab (from Drive reference)")]
         public GameObject customCannonPrefab;
+
+        private GameManager _gm;
+        private ProceduralAudioManager _audio;
+        private WebGLUiBridge _webBridge;
 
         private void Awake()
         {
@@ -42,7 +48,7 @@ namespace BallBlastMania
             var vfx = vfxGo.AddComponent<VFX3DManager>();
 
             var audioGo = new GameObject("ProceduralAudioManager");
-            var audio = audioGo.AddComponent<ProceduralAudioManager>();
+            _audio = audioGo.AddComponent<ProceduralAudioManager>();
 
             var cannonGo = new GameObject("Cannon3D");
             var cannon = cannonGo.AddComponent<Cannon3DController>();
@@ -50,12 +56,103 @@ namespace BallBlastMania
             cannon.Initialize(SaveManager.SelectedCannon);
 
             var gmGo = new GameObject("GameManager");
-            var gm = gmGo.AddComponent<GameManager>();
-            gm.Initialize(arena, vfx, audio, cannon, mainCam);
+            _gm = gmGo.AddComponent<GameManager>();
+            _gm.Initialize(arena, vfx, _audio, cannon, mainCam);
+
+            var bridgeGo = new GameObject("WebGLUiBridge");
+            _webBridge = bridgeGo.AddComponent<WebGLUiBridge>();
+            _webBridge.Initialize(_gm);
 
             var uiGo = new GameObject("GameUIManager");
             var ui = uiGo.AddComponent<GameUIManager>();
-            ui.Initialize(gm, arena);
+            ui.Initialize(_gm, arena);
+        }
+
+        // ===== WebGL SendMessage Entry Points =====
+        public void WebRequestState() => _webBridge?.EmitFullSnapshot();
+
+        public void WebStartGame()
+        {
+            if (_gm != null) _gm.StartLevel(SaveManager.CurrentLevel, SaveManager.SelectedCannon);
+        }
+
+        public void WebPlayAgain()
+        {
+            if (_gm != null) _gm.StartLevel(_gm.CurrentLevelConfig.LevelNumber > 0 ? _gm.CurrentLevelConfig.LevelNumber : SaveManager.CurrentLevel, SaveManager.SelectedCannon);
+        }
+
+        public void WebNextLevel()
+        {
+            if (_gm != null) _gm.StartLevel(SaveManager.CurrentLevel, SaveManager.SelectedCannon);
+        }
+
+        public void WebGoHome()
+        {
+            if (_gm != null) _gm.SetScreenState(AppScreenState.MainMenu);
+        }
+
+        public void WebPauseGame()
+        {
+            if (_gm != null && _gm.ScreenState == AppScreenState.Playing) _gm.PushScreen(AppScreenState.Paused);
+        }
+
+        public void WebResumeGame()
+        {
+            if (_gm != null && _gm.ScreenState == AppScreenState.Paused) _gm.PopScreen();
+        }
+
+        public void WebRevive()
+        {
+            if (_gm != null) _gm.RevivePlayer();
+        }
+
+        public void WebToggleSound()
+        {
+            SaveManager.SoundEnabled = !SaveManager.SoundEnabled;
+            _gm?.NotifyMetaChanged();
+        }
+
+        public void WebToggleReduceShake()
+        {
+            SaveManager.ReduceShake = !SaveManager.ReduceShake;
+            _gm?.NotifyMetaChanged();
+        }
+
+        public void WebBuyUpgrade(string key)
+        {
+            UpgradeCategory cat = key switch
+            {
+                "fireSpeed" => UpgradeCategory.FireRate,
+                "firePower" => UpgradeCategory.Dps,
+                "coinValue" => UpgradeCategory.CoinValue,
+                _ => UpgradeCategory.Dps
+            };
+
+            if (SaveManager.TryPurchaseUpgrade(SaveManager.SelectedCannon, cat, out _))
+            {
+                _audio?.PlayUpgrade();
+                _webBridge?.EmitUpgradePop(key);
+                _gm?.NotifyMetaChanged();
+            }
+        }
+
+        public void WebCycleCannon(int delta)
+        {
+            var all = CannonDatabase.AllCannons;
+            int idx = Array.IndexOf(all, SaveManager.SelectedCannon);
+            for (int step = 1; step <= all.Length; step++)
+            {
+                int nextIdx = (idx + delta * step + all.Length * 4) % all.Length;
+                var candidate = all[nextIdx];
+                if (SaveManager.IsCannonUnlocked(candidate) || SaveManager.UnlockCannon(candidate))
+                {
+                    SaveManager.SelectedCannon = candidate;
+                    _gm?.PreviewCannonSkin(candidate);
+                    _audio?.PlayUpgrade();
+                    _gm?.NotifyMetaChanged();
+                    return;
+                }
+            }
         }
     }
 }

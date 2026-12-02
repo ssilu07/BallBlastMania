@@ -13,6 +13,12 @@ namespace BallBlastMania.Data
             set { PlayerPrefs.SetInt("bb_current_level", Mathf.Max(1, value)); PlayerPrefs.Save(); }
         }
 
+        public static int BestOverallScore
+        {
+            get => PlayerPrefs.GetInt("bb_best_overall_score", 0);
+            private set { PlayerPrefs.SetInt("bb_best_overall_score", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
         public static int TotalStars
         {
             get => PlayerPrefs.GetInt("bb_total_stars", 0);
@@ -72,7 +78,8 @@ namespace BallBlastMania.Data
                 FireRateLevel = PlayerPrefs.GetInt($"{key}_fire", 0),
                 BulletStreamsLevel = PlayerPrefs.GetInt($"{key}_streams", 0),
                 CritChanceLevel = PlayerPrefs.GetInt($"{key}_crit", 0),
-                BulletSpeedLevel = PlayerPrefs.GetInt($"{key}_speed", 0)
+                BulletSpeedLevel = PlayerPrefs.GetInt($"{key}_speed", 0),
+                CoinValueLevel = PlayerPrefs.GetInt("bb_upg_global_coin_val", 0)
             };
         }
 
@@ -84,6 +91,7 @@ namespace BallBlastMania.Data
             PlayerPrefs.SetInt($"{key}_streams", upg.BulletStreamsLevel);
             PlayerPrefs.SetInt($"{key}_crit", upg.CritChanceLevel);
             PlayerPrefs.SetInt($"{key}_speed", upg.BulletSpeedLevel);
+            PlayerPrefs.SetInt("bb_upg_global_coin_val", upg.CoinValueLevel);
             PlayerPrefs.Save();
         }
 
@@ -98,13 +106,23 @@ namespace BallBlastMania.Data
         }
 
         public static int GetHighScore(int level) => PlayerPrefs.GetInt($"bb_hs_{level}", 0);
-        public static void SaveHighScore(int level, int score)
+
+        public static bool SaveHighScore(int level, int score)
         {
             if (score > GetHighScore(level))
             {
                 PlayerPrefs.SetInt($"bb_hs_{level}", score);
+            }
+            bool isNewBest = score > 0 && score > BestOverallScore;
+            if (isNewBest)
+            {
+                BestOverallScore = score;
+            }
+            else
+            {
                 PlayerPrefs.Save();
             }
+            return isNewBest;
         }
 
         public static int GetLevelStars(int level) => PlayerPrefs.GetInt($"bb_stars_{level}", 0);
@@ -123,10 +141,10 @@ namespace BallBlastMania.Data
             set { PlayerPrefs.SetInt("bb_sound", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
-        public static bool MusicEnabled
+        public static bool ReduceShake
         {
-            get => PlayerPrefs.GetInt("bb_music", 1) == 1;
-            set { PlayerPrefs.SetInt("bb_music", value ? 1 : 0); PlayerPrefs.Save(); }
+            get => PlayerPrefs.GetInt("bb_reduce_shake", 0) == 1;
+            set { PlayerPrefs.SetInt("bb_reduce_shake", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
         public static bool VibrationEnabled

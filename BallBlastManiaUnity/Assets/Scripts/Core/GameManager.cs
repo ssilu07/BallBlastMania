@@ -102,10 +102,39 @@ namespace BallBlastMania.Core
 
         public int ComboMultiplier => ComboCount >= 20 ? 5 : (ComboCount >= 12 ? 4 : (ComboCount >= 7 ? 3 : (ComboCount >= 3 ? 2 : 1)));
 
-        // Events for UI
+        public struct RunResultData
+        {
+            public bool IsVictory;
+            public int Level;
+            public int Score;
+            public int BestScore;
+            public bool IsNewBest;
+            public int CoinsEarned;
+            public int StarsEarned;
+            public GameStats Stats;
+        }
+
+        // Screen Stack (game-ui-ux skill)
+        private readonly Stack<AppScreenState> _screenStack = new();
+
+        // Discrete Events for UI (Zero polling every frame!)
         public event Action<AppScreenState> OnScreenStateChanged;
-        public event Action<int, int, int, int, GameStats> OnLevelCompleted; // level, score, stars, coins, stats
-        public event Action<int, int, int, GameStats> OnGameOverEvent;       // level, score, coins, stats
+        public event Action<int, int> OnScoreChanged;              // score, comboMultiplier
+        public event Action<int, int> OnCoinsChanged;              // runCoins, totalCoins
+        public event Action<float, bool, float> OnProgressChanged; // progress, hasBoss, bossRatio
+        public event Action<string, float, float> OnPowerUpChanged;// label, remaining, max
+        public event Action<float, float, int> OnCoinCollectedViewport; // viewport nx, ny, value
+        public event Action<RunResultData> OnRunEnded;
+        public event Action OnMetaStateChanged;
+
+        // Legacy events kept for compatibility
+        public event Action<int, int, int, int, GameStats> OnLevelCompleted;
+        public event Action<int, int, int, GameStats> OnGameOverEvent;
+
+        private float _lastSentProgress = -1f;
+        private float _lastSentBossRatio = -1f;
+        private int _lastSentComboMult = 1;
+        private int _hitStopId;
 
         // Entities
         private readonly List<BallEntity> _balls = new();
@@ -177,17 +206,61 @@ namespace BallBlastMania.Core
             _entitiesRoot = new GameObject("EntitiesRoot").transform;
             _entitiesRoot.SetParent(transform, false);
 
-            ShowMenuShowcase();
+            SetScreenState(AppScreenState.MainMenu);
         }
 
         public void SetScreenState(AppScreenState state)
         {
+            _screenStack.Clear();
+            _screenStack.Push(state);
+            ApplyTopScreenState(state);
+        }
+
+        public void PushScreen(AppScreenState state)
+        {
+            if (_screenStack.Count > 0 && _screenStack.Peek() == state) return;
+            _screenStack.Push(state);
+            ApplyTopScreenState(state);
+        }
+
+        public void PopScreen()
+        {
+            if (_screenStack.Count <= 1) return;
+            _screenStack.Pop();
+            ApplyTopScreenState(_screenStack.Peek());
+        }
+
+        private void ApplyTopScreenState(AppScreenState state)
+        {
             ScreenState = state;
-            if (state == AppScreenState.MainMenu || state == AppScreenState.Cannons || state == AppScreenState.LevelSelect || state == AppScreenState.Settings)
+            Time.timeScale = (state == AppScreenState.Paused) ? 0f : 1f;
+
+            bool showcase = state == AppScreenState.MainMenu || state == AppScreenState.Cannons || state == AppScreenState.LevelSelect || state == AppScreenState.Settings;
+            _arena?.SetShowcaseCamera(showcase);
+            if (showcase)
             {
                 ShowMenuShowcase();
             }
             OnScreenStateChanged?.Invoke(state);
+        }
+
+        public void NotifyMetaChanged() => OnMetaStateChanged?.Invoke();
+
+        private void TriggerHitStop(float duration = 0.05f, float slowScale = 0.08f)
+        {
+            if (SaveManager.ReduceShake) return;
+            StartCoroutine(HitStopRoutine(duration, slowScale));
+        }
+
+        private System.Collections.IEnumerator HitStopRoutine(float duration, float slowScale)
+        {
+            int myId = ++_hitStopId;
+            Time.timeScale = slowScale;
+            yield return new WaitForSecondsRealtime(duration);
+            if (myId == _hitStopId && ScreenState == AppScreenState.Playing)
+            {
+                Time.timeScale = 1f;
+            }
         }
 
         public void PreviewCannonSkin(CannonType type)
@@ -202,6 +275,7 @@ namespace BallBlastMania.Core
         private void ShowMenuShowcase()
         {
             ClearEntities();
+            _vfx?.ClearAll();
             if (_cannon != null)
             {
                 _cannon.transform.position = new Vector3(0f, CannonY, 0f);
@@ -275,21 +349,28 @@ namespace BallBlastMania.Core
 
             SpawnInitialWave();
 
-            ScreenState = AppScreenState.Playing;
-            OnScreenStateChanged?.Invoke(ScreenState);
+            _lastSentProgress = 0f;
+            _lastSentBossRatio = 1f;
+            _lastSentComboMult = 1;
+            _hitStopId++;
+            Time.timeScale = 1f;
+
+            SetScreenState(AppScreenState.Playing);
+            OnScoreChanged?.Invoke(Score, ComboMultiplier);
+            OnCoinsChanged?.Invoke(CoinsCollected, SaveManager.TotalCoins);
+            OnProgressChanged?.Invoke(0f, HasActiveBoss, BossHpRatio);
+            OnPowerUpChanged?.Invoke("", 0f, 0f);
         }
 
         public void TogglePause()
         {
             if (ScreenState == AppScreenState.Playing)
             {
-                ScreenState = AppScreenState.Paused;
-                OnScreenStateChanged?.Invoke(ScreenState);
+                PushScreen(AppScreenState.Paused);
             }
             else if (ScreenState == AppScreenState.Paused)
             {
-                ScreenState = AppScreenState.Playing;
-                OnScreenStateChanged?.Invoke(ScreenState);
+                PopScreen();
             }
         }
 
@@ -319,9 +400,10 @@ namespace BallBlastMania.Core
             }
             _skillCooldowns[type] = SkillCooldownDuration;
             _audio.PlayPowerUp();
-            _arena.AddShake(0.18f);
+            _arena.AddTrauma(0.28f);
             _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.6f, 0f), 2.8f, spec.Color);
             _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.8f, 0f), spec.Label + "!", spec.Color, 4.8f);
+            if (ActivePowerUp.HasValue) OnPowerUpChanged?.Invoke(spec.Label, PowerUpTimer, PowerUpMaxTimer);
             return true;
         }
 
@@ -329,7 +411,7 @@ namespace BallBlastMania.Core
         {
             HasShield = true;
             _cannon.SetShieldActive(true);
-            _arena.AddShake(0.32f);
+            _arena.AddTrauma(0.45f);
             _audio.PlayPowerUp();
 
             foreach (var b in _balls)
@@ -340,8 +422,7 @@ namespace BallBlastMania.Core
             _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.5f, 0f), 3.6f, new Color(0.2f, 0.95f, 0.55f));
             _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.8f, 0f), "REVIVED!", new Color(0.2f, 0.95f, 0.55f), 5.0f);
 
-            ScreenState = AppScreenState.Playing;
-            OnScreenStateChanged?.Invoke(ScreenState);
+            SetScreenState(AppScreenState.Playing);
         }
 
         private void ClearEntities()
@@ -649,7 +730,16 @@ namespace BallBlastMania.Core
             if (ComboCount > 0)
             {
                 ComboTimer -= dt;
-                if (ComboTimer <= 0f) { ComboCount = 0; ComboTimer = 0f; }
+                if (ComboTimer <= 0f)
+                {
+                    ComboCount = 0;
+                    ComboTimer = 0f;
+                    if (_lastSentComboMult != 1)
+                    {
+                        _lastSentComboMult = 1;
+                        OnScoreChanged?.Invoke(Score, 1);
+                    }
+                }
             }
 
             if (ActivePowerUp.HasValue)
@@ -659,6 +749,12 @@ namespace BallBlastMania.Core
                 {
                     ActivePowerUp = null;
                     PowerUpTimer = 0f;
+                    OnPowerUpChanged?.Invoke("", 0f, 0f);
+                }
+                else
+                {
+                    var spec = CannonDatabase.GetPowerUp(ActivePowerUp.Value);
+                    OnPowerUpChanged?.Invoke(spec.Label, PowerUpTimer, PowerUpMaxTimer);
                 }
             }
 
@@ -708,17 +804,19 @@ namespace BallBlastMania.Core
             bool isCrit = UnityEngine.Random.value < _effectiveCritChance;
             bool isMega = ActivePowerUp == PowerUpType.MegaBlast;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            go.name = "Bullet3D";
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(_entitiesRoot, false);
-            go.transform.position = new Vector3(pos.x, pos.y, 0f);
             float s = isMega ? 0.24f : (isCrit ? 0.16f : 0.13f);
-            go.transform.localScale = new Vector3(s, s * 1.9f, s);
-
             Color col = isMega ? CannonDatabase.Hex(0xFF6F00) : (isCrit ? CannonDatabase.Hex(0xFF3838) : ActiveCannonSpec.Glow);
             string key = $"Bullet_{ColorUtility.ToHtmlStringRGB(col)}";
-            go.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetCachedLit(key, col, 0.1f, 0.95f, col, 3.4f);
+            Material mat = MaterialLibrary.GetCachedLit(key, col, 0.1f, 0.95f, col, 3.4f);
+
+            var go = ProceduralMeshFactory.CreateMeshObject(
+                "Bullet3D",
+                ProceduralMeshFactory.CapsuleMesh,
+                _entitiesRoot,
+                mat,
+                new Vector3(pos.x, pos.y, 0f),
+                Vector3.zero,
+                new Vector3(s, s * 1.9f, s));
 
             _bullets.Add(new BulletEntity { Pos = pos, Vel = vel, IsCritical = isCrit, Transform = go.transform });
             _totalBulletsFired++;
@@ -952,11 +1050,12 @@ namespace BallBlastMania.Core
             {
                 _vfx.SpawnBallShatter(new Vector3(m.Pos.x, m.Pos.y, 0f), m.Radius, m.Color, false);
                 _audio.PlayShatter(false);
-                _arena.AddShake(0.22f);
+                _arena.AddTrauma(0.32f);
                 Destroy(m.View.gameObject);
                 _balls.Remove(m);
                 _ballsDestroyed++;
                 Score += m.MaxHp;
+                OnScoreChanged?.Invoke(Score, ComboMultiplier);
 
                 if (_balls.Count < 12)
                 {
@@ -1019,12 +1118,16 @@ namespace BallBlastMania.Core
                     Score++;
                     ball.View.UpdateStats(ball.Hp, ball.ArmorHp);
                     ball.View.TriggerHitFlash();
+                    OnScoreChanged?.Invoke(Score, ComboMultiplier);
 
                     _vfx.SpawnHitSparks(new Vector3(bullet.Pos.x, bullet.Pos.y, 0f), ball.Color, bullet.IsCritical);
                     _audio.PlayHit(bullet.IsCritical);
 
                     if (bullet.IsCritical)
-                        _vfx.SpawnFloatingText(new Vector3(bullet.Pos.x, bullet.Pos.y + 0.35f, 0f), "CRIT!", CannonDatabase.Hex(0xFF3838), 3.2f);
+                    {
+                        _arena.AddTrauma(0.14f);
+                        _vfx.SpawnFloatingText(new Vector3(bullet.Pos.x, bullet.Pos.y + 0.35f, 0f), "CRIT!", CannonDatabase.Hex(0xFF3838), 3.4f);
+                    }
 
                     if (ball.Hp <= 0)
                     {
@@ -1066,15 +1169,21 @@ namespace BallBlastMania.Core
             int mult = ComboMultiplier;
             int pts = ball.MaxHp * mult;
             Score += pts;
+            _lastSentComboMult = mult;
+            OnScoreChanged?.Invoke(Score, mult);
 
             bool isBigBoss = CurrentLevelConfig.IsBoss && ball.Radius > 0.7f;
             _vfx.SpawnBallShatter(new Vector3(ball.Pos.x, ball.Pos.y, 0f), ball.Radius, ball.Color, isBigBoss);
             _audio.PlayShatter(isBigBoss);
-            _arena.AddShake(Mathf.Clamp(0.10f + ball.Radius * 0.22f, 0.12f, 0.42f));
+            _arena.AddTrauma(isBigBoss ? 0.78f : Mathf.Clamp(0.22f + ball.Radius * 0.30f, 0.22f, 0.55f));
+            if (isBigBoss || ball.Radius > 0.52f)
+            {
+                TriggerHitStop(isBigBoss ? 0.09f : 0.045f, 0.08f);
+            }
 
-            string txt = mult > 1 ? $"+{pts} x{mult}" : $"+{ball.MaxHp}";
+            string txt = mult > 1 ? $"COMBO x{mult}! +{pts}" : $"+{ball.MaxHp}";
             _vfx.SpawnFloatingText(new Vector3(ball.Pos.x, ball.Pos.y + ball.Radius * 0.6f, 0f), txt,
-                mult > 1 ? CannonDatabase.Hex(0xFFD700) : Color.white, 3.8f + mult * 0.4f);
+                mult > 1 ? CannonDatabase.Hex(0xFFD700) : Color.white, 3.8f + mult * 0.45f);
 
             // Explosive cannon AOE splash
             if (ActiveCannonSpec.HasExplosive)
@@ -1153,7 +1262,13 @@ namespace BallBlastMania.Core
 
         private void SpawnCoin(Vector2 pos)
         {
-            if (_coins.Count > 55) { CoinsCollected++; return; }
+            int coinVal = Mathf.Max(1, Mathf.RoundToInt(ActiveUpgrades.CoinValueMultiplier));
+            if (_coins.Count > 55)
+            {
+                CoinsCollected += coinVal;
+                OnCoinsChanged?.Invoke(CoinsCollected, SaveManager.TotalCoins + CoinsCollected);
+                return;
+            }
             var go = new GameObject("Coin3D");
             go.transform.SetParent(_entitiesRoot, false);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
@@ -1166,7 +1281,7 @@ namespace BallBlastMania.Core
             {
                 Pos = pos,
                 Vel = new Vector2(UnityEngine.Random.Range(-2.2f, 2.2f), UnityEngine.Random.Range(2.5f, 5.5f)),
-                Value = 1,
+                Value = coinVal,
                 Life = 8f,
                 Transform = go.transform
             });
@@ -1280,6 +1395,12 @@ namespace BallBlastMania.Core
                 {
                     CoinsCollected += c.Value;
                     _audio.PlayCoin(ComboCount);
+                    if (_mainCamera != null)
+                    {
+                        Vector3 vp = _mainCamera.WorldToViewportPoint(c.Transform.position);
+                        OnCoinCollectedViewport?.Invoke(vp.x, vp.y, c.Value);
+                    }
+                    OnCoinsChanged?.Invoke(CoinsCollected, SaveManager.TotalCoins + CoinsCollected);
                     Destroy(c.Transform.gameObject);
                     _coins.RemoveAt(i);
                 }
@@ -1316,7 +1437,7 @@ namespace BallBlastMania.Core
                 _cannon.SetShieldActive(false);
                 culprit.Vel.y = Mathf.Max(Mathf.Abs(culprit.Vel.y) * 1.4f, 8.5f);
                 culprit.Vel.x += UnityEngine.Random.Range(-3.0f, 3.0f);
-                _arena.AddShake(0.28f);
+                _arena.AddTrauma(0.45f);
                 _audio.PlayPowerUp();
                 _vfx.SpawnShockwave(new Vector3(_cannonX, CannonY + 0.5f, 0f), 3.0f, CannonDatabase.Hex(0x2ECC71));
                 _vfx.SpawnFloatingText(new Vector3(_cannonX, CannonY + 1.6f, 0f), "SHIELD!", CannonDatabase.Hex(0x2ECC71), 4.8f);
@@ -1332,18 +1453,29 @@ namespace BallBlastMania.Core
             }
 
             // Game Over
-            ScreenState = AppScreenState.GameOver;
-            _arena.AddShake(0.50f);
+            _arena.AddTrauma(0.90f);
+            TriggerHitStop(0.11f, 0.05f);
             _audio.PlayLose();
             _vfx.SpawnBallShatter(new Vector3(_cannonX, CannonY + 0.5f, 0f), 0.9f, CannonDatabase.Hex(0xFF6F00), true);
 
             int halfCoins = CoinsCollected / 2;
-            SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
+            bool isNewBest = SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
             SaveManager.AddCoins(halfCoins);
 
             var stats = BuildStats();
-            OnScreenStateChanged?.Invoke(ScreenState);
+            SetScreenState(AppScreenState.GameOver);
             OnGameOverEvent?.Invoke(CurrentLevelConfig.LevelNumber, Score, halfCoins, stats);
+            OnRunEnded?.Invoke(new RunResultData
+            {
+                IsVictory = false,
+                Level = CurrentLevelConfig.LevelNumber,
+                Score = Score,
+                BestScore = SaveManager.BestOverallScore,
+                IsNewBest = isNewBest,
+                CoinsEarned = halfCoins,
+                StarsEarned = 0,
+                Stats = stats
+            });
         }
 
         private void UpdateProgressAndBossHud()
@@ -1363,6 +1495,13 @@ namespace BallBlastMania.Core
                 int curHp = 0, maxHp = 0;
                 foreach (var b in _balls) { curHp += Mathf.Max(0, b.Hp); maxHp += b.MaxHp; }
                 BossHpRatio = maxHp > 0 ? Mathf.Clamp01((float)curHp / maxHp) : 0f;
+            }
+
+            if (Mathf.Abs(LevelProgress - _lastSentProgress) >= 0.01f || Mathf.Abs(BossHpRatio - _lastSentBossRatio) >= 0.01f)
+            {
+                _lastSentProgress = LevelProgress;
+                _lastSentBossRatio = BossHpRatio;
+                OnProgressChanged?.Invoke(LevelProgress, HasActiveBoss, BossHpRatio);
             }
         }
 
@@ -1389,11 +1528,11 @@ namespace BallBlastMania.Core
             _balls.Clear();
 
             LevelProgress = 1f;
-            ScreenState = AppScreenState.LevelComplete;
+            OnProgressChanged?.Invoke(1f, HasActiveBoss, 0f);
             _audio.PlayWin();
 
             int stars = Mathf.Max(1, LevelDatabase.CalculateStars(CurrentLevelConfig.LevelNumber, Score));
-            SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
+            bool isNewBest = SaveManager.SaveHighScore(CurrentLevelConfig.LevelNumber, Score);
             SaveManager.SaveLevelStars(CurrentLevelConfig.LevelNumber, stars);
             SaveManager.AddStars(stars);
             SaveManager.AddCoins(CoinsCollected);
@@ -1401,8 +1540,19 @@ namespace BallBlastMania.Core
                 SaveManager.CurrentLevel = CurrentLevelConfig.LevelNumber + 1;
 
             var stats = BuildStats();
-            OnScreenStateChanged?.Invoke(ScreenState);
+            SetScreenState(AppScreenState.LevelComplete);
             OnLevelCompleted?.Invoke(CurrentLevelConfig.LevelNumber, Score, stars, CoinsCollected, stats);
+            OnRunEnded?.Invoke(new RunResultData
+            {
+                IsVictory = true,
+                Level = CurrentLevelConfig.LevelNumber,
+                Score = Score,
+                BestScore = SaveManager.BestOverallScore,
+                IsNewBest = isNewBest,
+                CoinsEarned = CoinsCollected,
+                StarsEarned = stars,
+                Stats = stats
+            });
         }
 
         private GameStats BuildStats() => new GameStats

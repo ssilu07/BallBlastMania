@@ -36,6 +36,8 @@ namespace BallBlastMania.Visuals
             public float Life;
             public float MaxLife;
             public float RiseSpeed;
+            public float DriftX;
+            public float PopTimer;
         }
 
         private readonly List<ShardItem> _shards = new();
@@ -167,23 +169,26 @@ namespace BallBlastMania.Visuals
 
             var go = new GameObject("FloatingText");
             go.transform.SetParent(_vfxRoot, false);
-            go.transform.position = new Vector3(pos.x, pos.y, -1.2f);
+            go.transform.position = new Vector3(pos.x + Random.Range(-0.22f, 0.22f), pos.y, -1.2f);
+            go.transform.localScale = Vector3.one * 0.4f;
             var tmp = go.AddComponent<TextMeshPro>();
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = color;
-            tmp.outlineWidth = 0.22f;
-            tmp.outlineColor = new Color32(10, 12, 20, 230);
+            tmp.outlineWidth = 0.26f;
+            tmp.outlineColor = new Color32(10, 12, 22, 240);
             tmp.sortingOrder = 25;
 
             _texts.Add(new FloatingTextItem
             {
                 Tmp = tmp,
-                Life = 0.95f,
-                MaxLife = 0.95f,
-                RiseSpeed = 2.2f
+                Life = 0.92f,
+                MaxLife = 0.92f,
+                RiseSpeed = 2.4f,
+                DriftX = Random.Range(-0.65f, 0.65f),
+                PopTimer = 0f
             });
         }
 
@@ -258,9 +263,16 @@ namespace BallBlastMania.Visuals
                     continue;
                 }
 
-                ft.Tmp.transform.position += Vector3.up * (ft.RiseSpeed * dt);
+                ft.PopTimer = Mathf.Min(0.22f, ft.PopTimer + dt);
+                float k = ft.PopTimer / 0.22f;
+                const float c1 = 1.70158f, c3 = c1 + 1f;
+                float m = k - 1f;
+                float easeBack = 1f + c3 * m * m * m + c1 * m * m;
+                ft.Tmp.transform.localScale = Vector3.one * Mathf.LerpUnclamped(0.4f, 1f, easeBack);
+
+                ft.Tmp.transform.position += new Vector3(ft.DriftX * dt, ft.RiseSpeed * dt, 0f);
                 var c = ft.Tmp.color;
-                c.a = Mathf.Clamp01(ft.Life / ft.MaxLife * 1.4f);
+                c.a = Mathf.Clamp01(ft.Life / ft.MaxLife * 1.45f);
                 ft.Tmp.color = c;
             }
         }

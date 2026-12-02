@@ -192,16 +192,7 @@ namespace BallBlastMania.Visuals
 
         private static GameObject CreatePrimitivePart(string name, PrimitiveType type, Transform parent, Material mat, Vector3 pos, Vector3 rot, Vector3 scale)
         {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            go.transform.localRotation = Quaternion.Euler(rot);
-            go.transform.localScale = scale;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-            return go;
+            return ProceduralMeshFactory.CreateMeshObject(name, ProceduralMeshFactory.GetPrimitiveMesh(type), parent, mat, pos, rot, scale);
         }
 
         public void ApplySkin(CannonType type)
@@ -245,10 +236,16 @@ namespace BallBlastMania.Visuals
 
             if (_barrelGroup != null)
             {
-                _recoil = Mathf.Lerp(_recoil, 0f, 16f * dt);
+                _recoil = Mathf.Lerp(_recoil, 0f, 18f * dt);
                 _barrelGroup.localPosition = new Vector3(0f, 0.28f - _recoil, 0f);
-                float stretch = 1f + _recoil * 0.45f;
-                _barrelGroup.localScale = new Vector3(stretch, 1f - _recoil * 0.35f, stretch);
+                float stretch = 1f + _recoil * 0.55f;
+                float squashY = Mathf.Max(0.75f, 1f - _recoil * 0.42f);
+                _barrelGroup.localScale = new Vector3(stretch, squashY, stretch);
+            }
+            if (_visualRoot != null && !_showcaseSpin)
+            {
+                float rootSquash = 1f + _recoil * 0.28f;
+                _visualRoot.localScale = new Vector3(rootSquash, 1f - _recoil * 0.20f, rootSquash);
             }
 
             if (_muzzleLight != null)

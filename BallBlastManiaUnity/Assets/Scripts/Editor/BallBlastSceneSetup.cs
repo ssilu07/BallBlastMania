@@ -129,6 +129,7 @@ namespace BallBlastMania.Editor
         public static void BuildWebGL()
         {
             SetupMainScene();
+            PlayerSettings.WebGL.template = "PROJECT:BallBlastArcade";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.runInBackground = true;

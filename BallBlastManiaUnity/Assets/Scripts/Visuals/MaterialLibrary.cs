@@ -44,11 +44,9 @@ namespace BallBlastMania.Visuals
                 return _baseLit;
             }
 
-            // Guaranteed runtime fallback from a temporary primitive renderer
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            var mr = tmp.GetComponent<MeshRenderer>();
-            _baseLit = mr != null && mr.sharedMaterial != null ? new Material(mr.sharedMaterial) : null;
-            Object.Destroy(tmp);
+            // Guaranteed runtime fallback without invoking Physics CreatePrimitive
+            Shader fallback = Shader.Find("Sprites/Default");
+            _baseLit = fallback != null ? new Material(fallback) : new Material(Shader.Find("Hidden/InternalErrorShader"));
             return _baseLit;
         }
 

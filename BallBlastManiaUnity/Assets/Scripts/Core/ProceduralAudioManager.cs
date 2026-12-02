@@ -18,6 +18,7 @@ namespace BallBlastMania.Core
         private AudioClip _powerUpClip;
         private AudioClip _winClip;
         private AudioClip _loseClip;
+        private AudioClip _upgradeClip;
 
         private float _lastFireTime;
         private float _lastHitTime;
@@ -36,6 +37,7 @@ namespace BallBlastMania.Core
             _powerUpClip = SynthesizeChime("PowerUp", 0.28f, new[] { 523f, 659f, 784f, 1046f }, 0.28f);
             _winClip = SynthesizeChime("Win", 0.55f, new[] { 523f, 659f, 784f, 1046f, 1318f }, 0.34f);
             _loseClip = SynthesizeChime("Lose", 0.45f, new[] { 440f, 349f, 293f, 220f }, 0.32f);
+            _upgradeClip = SynthesizeChime("Upgrade", 0.24f, new[] { 659f, 880f, 1175f, 1568f }, 0.30f);
         }
 
         public void PlayFire()
@@ -94,6 +96,13 @@ namespace BallBlastMania.Core
             if (!SaveManager.SoundEnabled) return;
             _sfxSource.pitch = 1f;
             _sfxSource.PlayOneShot(_loseClip, 0.85f);
+        }
+
+        public void PlayUpgrade()
+        {
+            if (!SaveManager.SoundEnabled) return;
+            _sfxSource.pitch = 1.05f;
+            _sfxSource.PlayOneShot(_upgradeClip, 0.85f);
         }
 
         private static AudioClip SynthesizeTone(string name, float duration, float startFreq, float endFreq, float volume, bool addNoise)

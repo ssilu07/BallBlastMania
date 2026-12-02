@@ -22,6 +22,11 @@ namespace BallBlastMania.Visuals
         private static Mesh _beveledBlockMesh;
         private static Mesh _octahedronMesh;
         private static Mesh _coneMesh;
+        private static Mesh _cubeMesh;
+        private static Mesh _quadMesh;
+        private static Mesh _cylinderMesh;
+        private static Mesh _capsuleMesh;
+        private static Mesh _smoothSphereMesh;
 
         private static readonly Dictionary<string, Texture2D> StoneTexCache = new();
 
@@ -33,6 +38,33 @@ namespace BallBlastMania.Visuals
         public static Mesh BeveledBlockMesh => _beveledBlockMesh ??= CreateBeveledCube();
         public static Mesh OctahedronMesh => _octahedronMesh ??= CreateIcosphere(subdivisions: 0, flatShaded: true);
         public static Mesh ConeMesh => _coneMesh ??= CreateCone(0.5f, 1.0f, 12);
+        public static Mesh CubeMesh => _cubeMesh ??= CreateUnitCube();
+        public static Mesh QuadMesh => _quadMesh ??= CreateUnitQuad();
+        public static Mesh CylinderMesh => _cylinderMesh ??= CreateUnitCylinder(20);
+        public static Mesh CapsuleMesh => _capsuleMesh ??= CreateUnitCapsule(16, 6);
+        public static Mesh SmoothSphereMesh => _smoothSphereMesh ??= CreateIcosphere(subdivisions: 2, flatShaded: false);
+
+        public static GameObject CreateMeshObject(string name, Mesh mesh, Transform parent, Material mat, Vector3 pos, Vector3 rot, Vector3 scale)
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(rot);
+            go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        public static Mesh GetPrimitiveMesh(PrimitiveType type) => type switch
+        {
+            PrimitiveType.Cube => CubeMesh,
+            PrimitiveType.Quad => QuadMesh,
+            PrimitiveType.Cylinder => CylinderMesh,
+            PrimitiveType.Capsule => CapsuleMesh,
+            PrimitiveType.Sphere => SmoothSphereMesh,
+            _ => CubeMesh
+        };
 
         public static Mesh GetStoneBoulder(int variant)
         {
@@ -379,6 +411,139 @@ namespace BallBlastMania.Visuals
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private static Mesh CreateUnitQuad()
+        {
+            var mesh = new Mesh { name = "UnitQuad" };
+            mesh.vertices = new Vector3[]
+            {
+                new(-0.5f, -0.5f, 0f), new(0.5f, -0.5f, 0f),
+                new(0.5f, 0.5f, 0f), new(-0.5f, 0.5f, 0f)
+            };
+            mesh.uv = new Vector2[]
+            {
+                new(0f, 0f), new(1f, 0f), new(1f, 1f), new(0f, 1f)
+            };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateUnitCube()
+        {
+            var verts = new Vector3[]
+            {
+                // Front (-Z)
+                new(-0.5f,-0.5f,-0.5f), new(0.5f,-0.5f,-0.5f), new(0.5f,0.5f,-0.5f), new(-0.5f,0.5f,-0.5f),
+                // Back (+Z)
+                new(0.5f,-0.5f,0.5f), new(-0.5f,-0.5f,0.5f), new(-0.5f,0.5f,0.5f), new(0.5f,0.5f,0.5f),
+                // Left (-X)
+                new(-0.5f,-0.5f,0.5f), new(-0.5f,-0.5f,-0.5f), new(-0.5f,0.5f,-0.5f), new(-0.5f,0.5f,0.5f),
+                // Right (+X)
+                new(0.5f,-0.5f,-0.5f), new(0.5f,-0.5f,0.5f), new(0.5f,0.5f,0.5f), new(0.5f,0.5f,-0.5f),
+                // Top (+Y)
+                new(-0.5f,0.5f,-0.5f), new(0.5f,0.5f,-0.5f), new(0.5f,0.5f,0.5f), new(-0.5f,0.5f,0.5f),
+                // Bottom (-Y)
+                new(-0.5f,-0.5f,0.5f), new(0.5f,-0.5f,0.5f), new(0.5f,-0.5f,-0.5f), new(-0.5f,-0.5f,-0.5f)
+            };
+            var uvs = new Vector2[24];
+            for (int f = 0; f < 6; f++)
+            {
+                uvs[f * 4 + 0] = new Vector2(0, 0);
+                uvs[f * 4 + 1] = new Vector2(1, 0);
+                uvs[f * 4 + 2] = new Vector2(1, 1);
+                uvs[f * 4 + 3] = new Vector2(0, 1);
+            }
+            var tris = new int[36];
+            for (int f = 0; f < 6; f++)
+            {
+                int b = f * 4;
+                tris[f * 6 + 0] = b + 0; tris[f * 6 + 1] = b + 2; tris[f * 6 + 2] = b + 1;
+                tris[f * 6 + 3] = b + 0; tris[f * 6 + 4] = b + 3; tris[f * 6 + 5] = b + 2;
+            }
+            var mesh = new Mesh { name = "UnitCube" };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateUnitCylinder(int segs)
+        {
+            // Unity PrimitiveType.Cylinder has radius=0.5, height=2 (y in [-1, 1])
+            var verts = new List<Vector3> { new(0, -1f, 0), new(0, 1f, 0) };
+            var tris = new List<int>();
+            for (int i = 0; i < segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                float x = Mathf.Cos(a) * 0.5f, z = Mathf.Sin(a) * 0.5f;
+                verts.Add(new Vector3(x, -1f, z));
+                verts.Add(new Vector3(x, 1f, z));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int next = (i + 1) % segs;
+                int b0 = 2 + i * 2, t0 = b0 + 1, b1 = 2 + next * 2, t1 = b1 + 1;
+                tris.AddRange(new[] { 0, b0, b1, 1, t1, t0, b0, t0, b1, b1, t0, t1 });
+            }
+            return BuildMesh("UnitCylinder", verts, tris, flatShaded: false);
+        }
+
+        private static Mesh CreateUnitCapsule(int radialSegs, int capRings)
+        {
+            // Unity PrimitiveType.Capsule has radius=0.5, total height=2 (body y in [-0.5, 0.5], caps radius 0.5)
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            float r = 0.5f;
+            float halfBody = 0.5f;
+
+            // Build rings from bottom pole (-1) to top pole (+1)
+            int totalRings = capRings * 2 + 2;
+            for (int ring = 0; ring <= totalRings; ring++)
+            {
+                float y, ringR;
+                if (ring <= capRings)
+                {
+                    float phi = -Mathf.PI * 0.5f + ((float)ring / capRings) * (Mathf.PI * 0.5f);
+                    y = -halfBody + Mathf.Sin(phi) * r;
+                    ringR = Mathf.Cos(phi) * r;
+                }
+                else if (ring == capRings + 1)
+                {
+                    y = halfBody;
+                    ringR = r;
+                }
+                else
+                {
+                    float phi = ((float)(ring - (capRings + 1)) / capRings) * (Mathf.PI * 0.5f);
+                    y = halfBody + Mathf.Sin(phi) * r;
+                    ringR = Mathf.Cos(phi) * r;
+                }
+
+                for (int s = 0; s <= radialSegs; s++)
+                {
+                    float theta = (float)s / radialSegs * Mathf.PI * 2f;
+                    verts.Add(new Vector3(Mathf.Cos(theta) * ringR, y, Mathf.Sin(theta) * ringR));
+                }
+            }
+
+            int stride = radialSegs + 1;
+            for (int ring = 0; ring < totalRings; ring++)
+            {
+                for (int s = 0; s < radialSegs; s++)
+                {
+                    int a = ring * stride + s;
+                    int b = (ring + 1) * stride + s;
+                    int c = (ring + 1) * stride + (s + 1);
+                    int d = ring * stride + (s + 1);
+                    tris.AddRange(new[] { a, b, d, b, c, d });
+                }
+            }
+            return BuildMesh("UnitCapsule", verts, tris, flatShaded: false);
         }
     }
 }

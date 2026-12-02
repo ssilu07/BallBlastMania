@@ -144,6 +144,13 @@ namespace BallBlastMania.UI
             _game = game;
             _arena = arena;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // In WebGL builds, the custom Brawl Stars / Archero HTML5 9:16 Arcade UI Shell
+            // renders all screens from GameManager's discrete jslib events.
+            EnsureEventSystem();
+            return;
+#endif
+
             BuildSpriteLibrary();
             EnsureEventSystem();
             BuildCanvas();
@@ -157,8 +164,13 @@ namespace BallBlastMania.UI
             BuildGameOver();
 
             _game.OnScreenStateChanged += HandleScreenChanged;
+            _game.OnScoreChanged += HandleScoreChanged;
+            _game.OnCoinsChanged += HandleCoinsChanged;
+            _game.OnProgressChanged += HandleProgressChanged;
+            _game.OnPowerUpChanged += HandlePowerUpChanged;
             _game.OnLevelCompleted += HandleLevelComplete;
             _game.OnGameOverEvent += HandleGameOver;
+            _game.OnMetaStateChanged += RefreshMenuData;
 
             HandleScreenChanged(AppScreenState.MainMenu);
         }
@@ -577,7 +589,16 @@ namespace BallBlastMania.UI
             _gameOverPanel.SetActive(state == AppScreenState.GameOver);
 
             if (state == AppScreenState.MainMenu) RefreshMenuData();
-            if (state == AppScreenState.Playing) { _lastDisplayedScore = 0; _lastComboMult = 1; }
+            if (state == AppScreenState.Playing)
+            {
+                _lastDisplayedScore = 0;
+                _lastComboMult = 1;
+                if (_hudLevelText != null)
+                {
+                    var cfg = _game.CurrentLevelConfig;
+                    _hudLevelText.text = $"LVL {cfg.LevelNumber} • {_game.CurrentDifficulty.Label().ToUpper()}";
+                }
+            }
         }
 
         private void HandleLevelComplete(int level, int score, int stars, int coins, GameStats stats)
@@ -738,63 +759,75 @@ namespace BallBlastMania.UI
             _themeLabel.text = $"ARENA: {worldName}";
         }
 
-        private void Update()
+        private void HandleScoreChanged(int score, int mult)
         {
-            if (_game == null || _game.ScreenState != AppScreenState.Playing) return;
+            if (_hudScoreText == null) return;
+            _lastDisplayedScore = score;
+            _hudScoreText.text = score.ToString("N0");
+            _scorePunch = 0.24f;
 
-            float dt = Time.deltaTime;
-            var cfg = _game.CurrentLevelConfig;
-            string diffTag = _game.CurrentDifficulty.Label().ToUpper();
-            _hudLevelText.text = $"LVL {cfg.LevelNumber} • {diffTag}";
-
-            if (_game.Score != _lastDisplayedScore)
+            if (mult != _lastComboMult)
             {
-                _lastDisplayedScore = _game.Score;
-                _hudScoreText.text = _game.Score.ToString("N0");
-                _scorePunch = 0.24f;
+                _lastComboMult = mult;
+                if (mult > 1) _comboPunch = 0.36f;
             }
-            if (_scorePunch > 0.001f)
-            {
-                _scorePunch = Mathf.Lerp(_scorePunch, 0f, 14f * dt);
-                _hudScoreText.transform.localScale = Vector3.one * (1f + _scorePunch);
-            }
-
-            _hudCoinsText.text = _game.CoinsCollected.ToString();
-            _hudProgressFill.fillAmount = Mathf.Lerp(_hudProgressFill.fillAmount, _game.LevelProgress, 10f * dt);
-
-            int mult = _game.ComboMultiplier;
-            if (mult != _lastComboMult) { _lastComboMult = mult; if (mult > 1) _comboPunch = 0.35f; }
             if (mult > 1)
             {
                 _hudComboText.text = mult >= 5 ? $"x{mult} FEVER!!" : $"x{mult} COMBO!";
                 _hudComboText.color = mult >= 5 ? NeonCoral : (mult >= 3 ? NeonGold : NeonCyan);
-                _comboPunch = Mathf.Lerp(_comboPunch, 0f, 12f * dt);
-                _hudComboText.transform.localScale = Vector3.one * (1f + _comboPunch);
             }
-            else _hudComboText.text = "";
-
-            _hudBossBar.SetActive(_game.HasActiveBoss);
-            if (_game.HasActiveBoss) _hudBossFill.fillAmount = Mathf.Lerp(_hudBossFill.fillAmount, _game.BossHpRatio, 12f * dt);
-
-            if (_game.ActivePowerUp.HasValue)
+            else
             {
-                var spec = CannonDatabase.GetPowerUp(_game.ActivePowerUp.Value);
+                _hudComboText.text = "";
+            }
+        }
+
+        private void HandleCoinsChanged(int runCoins, int totalCoins)
+        {
+            if (_hudCoinsText != null) _hudCoinsText.text = runCoins.ToString();
+        }
+
+        private void HandleProgressChanged(float progress, bool hasBoss, float bossRatio)
+        {
+            if (_hudProgressFill != null) _hudProgressFill.fillAmount = progress;
+            if (_hudBossBar != null)
+            {
+                _hudBossBar.SetActive(hasBoss);
+                if (hasBoss && _hudBossFill != null) _hudBossFill.fillAmount = bossRatio;
+            }
+        }
+
+        private void HandlePowerUpChanged(string label, float remaining, float maxDuration)
+        {
+            if (_hudPowerUpBar == null) return;
+            if (string.IsNullOrEmpty(label) || maxDuration <= 0f)
+            {
+                _hudPowerUpBar.SetActive(false);
+            }
+            else
+            {
                 _hudPowerUpBar.SetActive(true);
-                _hudPowerUpFill.color = spec.Color;
-                _hudPowerUpFill.fillAmount = _game.PowerUpMaxTimer > 0f ? _game.PowerUpTimer / _game.PowerUpMaxTimer : 0f;
-                _hudPowerUpLabel.text = $"{spec.Label} ({_game.PowerUpTimer:0.0}s)";
+                _hudPowerUpFill.fillAmount = Mathf.Clamp01(remaining / maxDuration);
+                _hudPowerUpLabel.text = $"{label} ({remaining:0.0}s)";
             }
-            else _hudPowerUpBar.SetActive(false);
+        }
 
-            // Live cooldown state for the 4 bottom neon skill buttons
-            foreach (var kvp in _skillBtns)
+        private void Update()
+        {
+            if (_hudPanel == null || !_hudPanel.activeSelf) return;
+
+            float dt = Time.unscaledDeltaTime;
+            if (_scorePunch > 0.001f && _hudScoreText != null)
             {
-                float rem = _game.GetSkillCooldownRemaining(kvp.Key);
-                bool ready = rem <= 0.01f;
-                kvp.Value.btn.interactable = ready;
-                kvp.Value.bg.color = ready ? Color.white : new Color(0.55f, 0.58f, 0.66f, 0.72f);
-                kvp.Value.cdText.text = ready ? "READY" : $"{rem:0}s";
-                kvp.Value.cdText.color = ready ? NeonGreen : NeonGold;
+                _scorePunch = Mathf.Lerp(_scorePunch, 0f, 14f * dt);
+                if (_scorePunch < 0.002f) _scorePunch = 0f;
+                _hudScoreText.transform.localScale = Vector3.one * (1f + _scorePunch);
+            }
+            if (_comboPunch > 0.001f && _hudComboText != null)
+            {
+                _comboPunch = Mathf.Lerp(_comboPunch, 0f, 12f * dt);
+                if (_comboPunch < 0.002f) _comboPunch = 0f;
+                _hudComboText.transform.localScale = Vector3.one * (1f + _comboPunch);
             }
         }
 

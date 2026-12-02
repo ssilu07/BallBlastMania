@@ -122,7 +122,8 @@ namespace BallBlastMania.Data
         FireRate,
         BulletStreams,
         CritChance,
-        BulletSpeed
+        BulletSpeed,
+        CoinValue
     }
 
     public enum AppScreenState

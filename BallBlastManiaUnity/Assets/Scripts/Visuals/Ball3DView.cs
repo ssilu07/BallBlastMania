@@ -151,14 +151,14 @@ namespace BallBlastMania.Visuals
                 var eyeMat = MaterialLibrary.GetCachedLit("BossAngryEye", new Color(1f, 0.90f, 0.15f), 0.1f, 0.95f, new Color(1f, 0.72f, 0.05f), 4.0f);
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    var eye = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    eye.name = side < 0 ? "BossEyeL" : "BossEyeR";
-                    var ec = eye.GetComponent<Collider>(); if (ec != null) Destroy(ec);
-                    eye.transform.SetParent(transform, false);
-                    eye.transform.localPosition = new Vector3(side * radius * 0.30f, -radius * 0.22f, -radius * 0.94f);
-                    eye.transform.localRotation = Quaternion.Euler(0f, 0f, side * 16f);
-                    eye.transform.localScale = new Vector3(radius * 0.30f, radius * 0.13f, radius * 0.08f);
-                    eye.GetComponent<Renderer>().sharedMaterial = eyeMat;
+                    var eye = ProceduralMeshFactory.CreateMeshObject(
+                        side < 0 ? "BossEyeL" : "BossEyeR",
+                        ProceduralMeshFactory.CubeMesh,
+                        transform,
+                        eyeMat,
+                        new Vector3(side * radius * 0.30f, -radius * 0.22f, -radius * 0.94f),
+                        new Vector3(0f, 0f, side * 16f),
+                        new Vector3(radius * 0.30f, radius * 0.13f, radius * 0.08f));
                 }
 
                 _bossCrown = new GameObject("BossGoldCrown").transform;

@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #050816;
+      --bg-twilight-top: #0b1033;
+      --bg-twilight-bot: #1b1046;
+      --cyan: #00e5ff;
+      --cyan-dark: #0088b8;
+      --gold: #ffc800;
+      --gold-deep: #ff8c00;
+      --gold-lip: #b35900;
+      --coral: #ff3b6b;
+      --coral-deep: #d91448;
+      --coral-lip: #8c082a;
+      --emerald: #1ee66c;
+      --emerald-deep: #09a848;
+      --emerald-lip: #056b2c;
+      --purple: #9d4edd;
+      --purple-deep: #6b21a8;
+      --purple-lip: #441070;
+      --slate: #2b395c;
+      --slate-deep: #1a243d;
+      --slate-lip: #0f1628;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 25%, #192252 0%, #090d24 55%, #040611 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Ambient animated cosmos behind the 9:16 arcade cabinet on desktop */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 229, 255, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 75%, rgba(255, 59, 107, 0.16), transparent 44%),
+        radial-gradient(circle at 50% 50%, rgba(157, 78, 221, 0.12), transparent 60%);
+      z-index: 0;
+    }
+
+    /* 9:16 Arcade Phone / Cabinet Frame on Desktop; Edge-to-Edge on Mobile */
+    .arcade-frame {
+      position: relative;
+      z-index: 1;
+      height: min(94vh, 920px);
+      width: calc(min(94vh, 920px) * 9 / 16);
+      max-width: 96vw;
+      border-radius: 34px;
+      overflow: hidden;
+      background: #0a102e;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 0 0 1px rgba(0, 229, 255, 0.18),
+        0 0 70px rgba(0, 212, 255, 0.22),
+        0 28px 80px rgba(0, 0, 0, 0.85);
+    }
+
+    @media (max-width: 600px), (hover: none) and (pointer: coarse) {
+      .arcade-frame {
+        width: 100vw;
+        height: 100dvh;
+        max-width: 100vw;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+      }
+      .ambient-backdrop { display: none; }
+    }
+
+    #unity-canvas {
+      position: absolute;
+      inset: -3px;
+      width: calc(100% + 6px);
+      height: calc(100% + 6px);
+      display: block;
+      outline: none;
+      touch-action: none;
+    }
+
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* Shared Arcade Text Outline */
+    .arcade-title {
+      font-family: 'Lilita One', cursive;
+      letter-spacing: 0.03em;
+      -webkit-text-stroke: 2.5px #070b1a;
+      paint-order: stroke fill;
+      text-shadow: 0 4px 0 #070b1a, 0 8px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .arcade-num {
+      font-family: 'Lilita One', cursive;
+      letter-spacing: 0.02em;
+      -webkit-text-stroke: 1.8px #070b1a;
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 #070b1a;
+    }
+
+    /* Tactile 3D Toy/Arcade Buttons */
+    .toy-btn {
+      position: relative;
+      appearance: none;
+      border: 2px solid rgba(255, 255, 255, 0.26);
+      border-bottom-width: 6px;
+      border-radius: 18px;
+      font-family: 'Lilita One', cursive;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.16s var(--spring), filter 0.14s ease, border-bottom-width 0.1s ease;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.45),
+        0 8px 20px rgba(0, 0, 0, 0.42);
+      -webkit-text-stroke: 1.5px rgba(7, 11, 26, 0.9);
+      paint-order: stroke fill;
+      text-shadow: 0 2px 0 rgba(7, 11, 26, 0.85);
+    }
+
+    .toy-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.07);
+    }
+
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(4px) scale(0.97);
+      border-bottom-width: 2px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .toy-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #35f27d 0%, var(--emerald-deep) 100%);
+      border-color: #86efac;
+      border-bottom-color: var(--emerald-lip);
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.52),
+        0 10px 28px rgba(16, 224, 102, 0.45);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #ffe047 0%, var(--gold-deep) 100%);
+      border-color: #fef08a;
+      border-bottom-color: var(--gold-lip);
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.58),
+        0 8px 22px rgba(255, 166, 0, 0.36);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(180deg, #38f2ff 0%, #0095d9 100%);
+      border-color: #a5f3fc;
+      border-bottom-color: #005885;
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.52),
+        0 8px 22px rgba(0, 212, 255, 0.36);
+    }
+
+    .btn-coral {
+      background: linear-gradient(180deg, #ff5f87 0%, var(--coral-deep) 100%);
+      border-color: #fda4af;
+      border-bottom-color: var(--coral-lip);
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.45),
+        0 8px 22px rgba(255, 59, 107, 0.38);
+    }
+
+    .btn-slate {
+      background: linear-gradient(180deg, #3b4f7d 0%, var(--slate-deep) 100%);
+      border-color: rgba(186, 212, 255, 0.4);
+      border-bottom-color: var(--slate-lip);
+    }
+
+    /* Loading Screen */
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 28px;
+      background: radial-gradient(circle at 50% 35%, #231a5e 0%, #090d26 75%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .load-logo {
+      font-size: 42px;
+      text-align: center;
+      line-height: 0.95;
+      color: #8be9ff;
+      filter: drop-shadow(0 5px 0 #070b1a);
+    }
+    .load-track {
+      width: 78%;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(7, 11, 26, 0.85);
+      border: 2px solid rgba(0, 229, 255, 0.45);
+      padding: 3px;
+      overflow: hidden;
+    }
+    .load-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00e5ff, #35f27d);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.7);
+      transition: width 0.16s ease;
+    }
+
+    /* Screen Layers */
+    .ui-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.25s var(--spring);
+    }
+    .ui-layer.hidden {
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(0.96);
+    }
+
+    /* ==================== HOME SCREEN ==================== */
+    .home-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px 7px 9px;
+      border-radius: 999px;
+      background: rgba(11, 18, 42, 0.84);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-bottom: 4px solid rgba(4, 7, 18, 0.95);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+    }
+    .stat-pill.gold { border-color: rgba(255, 200, 0, 0.65); }
+    .stat-pill.cyan { border-color: rgba(0, 229, 255, 0.65); }
+    .pill-val {
+      font-family: 'Lilita One', cursive;
+      font-size: 20px;
+      color: #ffffff;
+      -webkit-text-stroke: 1.3px #070b1a;
+      paint-order: stroke fill;
+      transition: transform 0.2s var(--spring);
+    }
+    .pill-val.pop { transform: scale(1.28); color: #ffe047; }
+    .pill-lbl {
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      line-height: 1;
+    }
+
+    /* Logo Hero */
+    .home-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-top: 6px;
+      animation: heroFloat 3.2s ease-in-out infinite;
+    }
+    @keyframes heroFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .logo-wrap {
+      position: relative;
+      display: inline-block;
+      padding: 4px 12px;
+      overflow: hidden;
+    }
+    .logo-main {
+      font-family: 'Lilita One', cursive;
+      font-size: clamp(34px, 7.2vw, 44px);
+      line-height: 0.92;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      -webkit-text-stroke: 3.5px #0b1026;
+      paint-order: stroke fill;
+      text-shadow: 0 5px 0 #0b1026, 0 10px 24px rgba(0, 229, 255, 0.45);
+    }
+    .logo-sub-ribbon {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff9f1c, #ff3b6b);
+      border: 2px solid #fef08a;
+      border-bottom: 4px solid #8c082a;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 16px rgba(255, 59, 107, 0.42);
+    }
+
+    .cannon-chip {
+      margin-top: 8px;
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(11, 18, 42, 0.78);
+      border: 1.5px solid rgba(0, 229, 255, 0.5);
+      font-size: 12px;
+      font-weight: 800;
+      color: #e0f2fe;
+      cursor: pointer;
+      transition: transform 0.15s var(--spring);
+    }
+    .cannon-chip:active { transform: scale(0.94); }
+
+    /* Center playfield spacer keeps live 3D Cannon 100% visible */
+    .home-center-spacer { flex: 1; }
+
+    /* Bottom Play + 3-Card Upgrade Dock */
+    .home-bottom-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .play-cta {
+      width: 100%;
+      height: 68px;
+      border-radius: 22px;
+      font-size: 30px;
+      animation: ctaPulse 2.1s ease-in-out infinite;
+    }
+    @keyframes ctaPulse {
+      0%, 100% { transform: scale(1); box-shadow: inset 0 3px 0 rgba(255,255,255,0.52), 0 10px 26px rgba(16,224,102,0.45); }
+      50% { transform: scale(1.022); box-shadow: inset 0 3px 0 rgba(255,255,255,0.62), 0 12px 34px rgba(16,224,102,0.72); }
+    }
+    .play-cta:active { animation: none; transform: translateY(4px) scale(0.97); }
+
+    .upgrade-dock {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .upg-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 9px 6px 8px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.24);
+      border-bottom: 5px solid #091126;
+      background: linear-gradient(180deg, rgba(28, 40, 82, 0.94) 0%, rgba(14, 20, 46, 0.98) 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 8px 18px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.16s var(--spring), border-bottom-width 0.1s ease, filter 0.15s ease;
+    }
+    .upg-card.speed { border-color: rgba(0, 229, 255, 0.68); border-bottom-color: #005885; }
+    .upg-card.power { border-color: rgba(255, 59, 107, 0.68); border-bottom-color: #7d0a2a; }
+    .upg-card.coin  { border-color: rgba(255, 200, 0, 0.72); border-bottom-color: #8f4800; }
+
+    .upg-card:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.08); }
+    .upg-card:active:not(:disabled) { transform: translateY(4px); border-bottom-width: 2px; }
+    .upg-card:disabled { opacity: 0.62; cursor: not-allowed; }
+    .upg-card.popped { animation: cardSparkPop 0.36s var(--spring); }
+    @keyframes cardSparkPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.10) translateY(-4px); filter: brightness(1.35); }
+      100% { transform: scale(1); }
+    }
+
+    .upg-title {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+    .upg-lvl {
+      font-size: 11px;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+    .upg-cost-pill {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffe047 0%, #ff9500 100%);
+      border-bottom: 3px solid #994800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: 'Lilita One', cursive;
+      font-size: 14px;
+      color: #ffffff;
+      -webkit-text-stroke: 1.3px #0b1026;
+      paint-order: stroke fill;
+    }
+    .upg-card:disabled .upg-cost-pill {
+      background: linear-gradient(180deg, #475569 0%, #334155 100%);
+      border-bottom-color: #1e293b;
+    }
+
+    /* ==================== MINIMAL IN-GAME HUD (90%+ Playfield Clear!) ==================== */
+    #hud-screen {
+      justify-content: flex-start;
+      gap: 8px;
+    }
+    .hud-top-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .pause-round-btn {
+      pointer-events: auto;
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+      padding: 0;
+      font-size: 18px;
+    }
+    .hud-center-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .hud-score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: rgba(10, 16, 42, 0.72);
+      border: 2px solid rgba(0, 229, 255, 0.45);
+      backdrop-filter: blur(8px);
+      transition: transform 0.16s var(--spring);
+    }
+    .hud-score-pill.pop { transform: scale(1.16); border-color: var(--gold); }
+    .hud-score-val {
+      font-family: 'Lilita One', cursive;
+      font-size: 26px;
+      line-height: 1;
+      color: #ffffff;
+      -webkit-text-stroke: 1.8px #070b1a;
+      paint-order: stroke fill;
+    }
+    .hud-combo-chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff9500, #ff2e7a);
+      font-family: 'Lilita One', cursive;
+      font-size: 13px;
+      display: none;
+    }
+    .hud-combo-chip.active { display: inline-block; }
+
+    .wave-track {
+      width: 100%;
+      max-width: 210px;
+      height: 13px;
+      border-radius: 999px;
+      background: rgba(7, 11, 26, 0.78);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      padding: 2px;
+      overflow: hidden;
+    }
+    .wave-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00e5ff 0%, #35f27d 100%);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
+      transition: width 0.14s ease;
+    }
+    .wave-lbl {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #bae6fd;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .boss-bar-wrap {
+      align-self: center;
+      width: 78%;
+      padding: 4px 10px 6px;
+      border-radius: 14px;
+      background: rgba(30, 8, 22, 0.82);
+      border: 2px solid rgba(255, 59, 107, 0.75);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .boss-bar-wrap.active { display: flex; }
+    .boss-bar-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 12px;
+      color: #fda4af;
+      letter-spacing: 0.08em;
+    }
+    .boss-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #14050e;
+      overflow: hidden;
+    }
+    .boss-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff3b6b, #ff9500);
+      transition: width 0.12s ease;
+    }
+
+    .powerup-toast-pill {
+      align-self: center;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(157, 78, 221, 0.92), rgba(0, 229, 255, 0.92));
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      font-family: 'Lilita One', cursive;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      display: none;
+    }
+    .powerup-toast-pill.active { display: inline-flex; }
+
+    /* ==================== MODALS (PAUSE / GAME OVER / STAGE CLEAR) ==================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: rgba(5, 8, 22, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .modal-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 350px;
+      border-radius: 28px;
+      padding: 24px 20px 22px;
+      background: linear-gradient(180deg, #1b2859 0%, #0d1330 100%);
+      border: 3px solid rgba(0, 229, 255, 0.62);
+      border-bottom: 8px solid #06091a;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.25),
+        0 24px 60px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      transform: scale(0.84) translateY(18px);
+      transition: transform 0.28s var(--spring);
+    }
+    .modal-backdrop.active .modal-card {
+      transform: scale(1) translateY(0);
+    }
+    .modal-card.victory { border-color: rgba(30, 230, 108, 0.78); }
+    .modal-card.gameover { border-color: rgba(255, 59, 107, 0.78); }
+
+    .new-best-ribbon {
+      position: absolute;
+      top: -15px;
+      padding: 5px 18px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff9500, #ff2e7a);
+      border: 2px solid #fef08a;
+      border-bottom: 4px solid #8c082a;
+      font-family: 'Lilita One', cursive;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      box-shadow: 0 6px 16px rgba(255, 46, 122, 0.55);
+      display: none;
+    }
+    .new-best-ribbon.active { display: inline-block; animation: ctaPulse 1.4s ease-in-out infinite; }
+
+    .modal-heading {
+      font-size: 34px;
+      text-align: center;
+      line-height: 1;
+    }
+
+    .trophy-burst {
+      width: 78px;
+      height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 0 18px rgba(255, 200, 0, 0.65));
+      animation: heroFloat 2.4s ease-in-out infinite;
+    }
+
+    .result-score-box {
+      width: 100%;
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(7, 11, 26, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      text-align: center;
+    }
+    .result-score-val {
+      font-size: 44px;
+      color: var(--cyan);
+      line-height: 1.05;
+    }
+
+    .result-mini-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mini-stat {
+      padding: 10px 8px;
+      border-radius: 15px;
+      background: rgba(7, 11, 26, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      text-align: center;
+    }
+    .mini-stat-lbl {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+    }
+    .mini-stat-val {
+      margin-top: 2px;
+      font-size: 22px;
+      color: #ffffff;
+    }
+
+    .modal-btn-col {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .modal-btn {
+      width: 100%;
+      height: 54px;
+      font-size: 20px;
+    }
+    .modal-btn-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop"></div>
+
+  <div class="arcade-frame" id="arcade-frame">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- LOADING SCREEN -->
+    <div id="loading-overlay">
+      <div class="load-logo arcade-title">BALL BLAST<br/>MANIA 3D</div>
+      <div class="load-track"><div class="load-fill" id="load-fill"></div></div>
+      <div style="font-size:13px;font-weight:800;color:#93c5fd;letter-spacing:0.06em;">LOADING 3D ARENA...</div>
+    </div>
+
+    <!-- HOME SCREEN OVERLAY -->
+    <div class="ui-layer" id="home-screen">
+      <div>
+        <div class="home-top-row">
+          <div class="stat-pill cyan">
+            <svg width="26" height="26" viewBox="0 0 64 64"><path d="M32 6l7.5 16.5L57 25l-13 12 3.5 18L32 46.5 16.5 55 20 37 7 25l17.5-2.5z" fill="#00e5ff" stroke="#070b1a" stroke-width="4"/></svg>
+            <div>
+              <div class="pill-lbl">BEST</div>
+              <div class="pill-val" id="home-best">0</div>
+            </div>
+          </div>
+
+          <div class="stat-pill gold" id="home-coin-pill">
+            <svg width="26" height="26" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#ffc800" stroke="#070b1a" stroke-width="4"/><circle cx="32" cy="32" r="17" fill="#ffe66d" stroke="#cc7a00" stroke-width="3"/></svg>
+            <div>
+              <div class="pill-lbl">COINS</div>
+              <div class="pill-val" id="home-coins">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-hero">
+          <div class="logo-wrap">
+            <div class="logo-main">BALL BLAST<br/>MANIA</div>
+          </div>
+          <div class="logo-sub-ribbon" id="home-stage-badge">STAGE 1 • ARCADE</div>
+          <button class="cannon-chip" id="btn-cycle-cannon" type="button" title="Switch 3D Cannon">
+            <span id="home-cannon-name">CLASSIC CANNON</span>
+            <span style="color:#00e5ff;">&#9656;</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="home-center-spacer"></div>
+
+      <div class="home-bottom-stack">
+        <button class="toy-btn btn-emerald play-cta" id="btn-play" type="button">
+          <svg width="26" height="26" viewBox="0 0 64 64"><polygon points="16,10 54,32 16,54" fill="#ffffff" stroke="#070b1a" stroke-width="4" stroke-linejoin="round"/></svg>
+          <span id="btn-play-txt">PLAY</span>
+        </button>
+
+        <div class="upgrade-dock">
+          <button class="upg-card speed" id="upg-fireSpeed" type="button">
+            <svg width="32" height="32" viewBox="0 0 64 64"><path d="M36 6L14 36h16l-4 22 24-30H34z" fill="#00e5ff" stroke="#070b1a" stroke-width="4" stroke-linejoin="round"/></svg>
+            <div class="upg-title">FIRE SPEED</div>
+            <div class="upg-lvl" id="lvl-fireSpeed">LV 0</div>
+            <div class="upg-cost-pill" id="cost-fireSpeed">20</div>
+          </button>
+
+          <button class="upg-card power" id="upg-firePower" type="button">
+            <svg width="32" height="32" viewBox="0 0 64 64"><path d="M32 6l7 15 16-3-7 15 11 11-16 3-3 14-12-10-12 10-3-14-16-3 11-11-7-15 16 3z" fill="#ff3b6b" stroke="#070b1a" stroke-width="4" stroke-linejoin="round"/></svg>
+            <div class="upg-title">FIRE POWER</div>
+            <div class="upg-lvl" id="lvl-firePower">LV 0</div>
+            <div class="upg-cost-pill" id="cost-firePower">15</div>
+          </button>
+
+          <button class="upg-card coin" id="upg-coinValue" type="button">
+            <svg width="32" height="32" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#ffc800" stroke="#070b1a" stroke-width="4"/><path d="M32 18v28M24 26c0-4 16-4 16 0s-16 6-16 10 16 4 16 0" fill="none" stroke="#8f4800" stroke-width="4.5" stroke-linecap="round"/></svg>
+            <div class="upg-title">COIN VALUE</div>
+            <div class="upg-lvl" id="lvl-coinValue">LV 0</div>
+            <div class="upg-cost-pill" id="cost-coinValue">20</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MINIMAL IN-GAME HUD (90%+ Playfield Clear!) -->
+    <div class="ui-layer hidden" id="hud-screen">
+      <div class="hud-top-bar">
+        <button class="toy-btn btn-slate pause-round-btn" id="btn-pause" type="button" aria-label="Pause">II</button>
+
+        <div class="hud-center-cluster">
+          <div class="hud-score-pill" id="hud-score-pill">
+            <span class="hud-score-val" id="hud-score">0</span>
+            <span class="hud-combo-chip" id="hud-combo">x2</span>
+          </div>
+          <div class="wave-track"><div class="wave-fill" id="hud-progress"></div></div>
+          <div class="wave-lbl" id="hud-wave-lbl">STAGE 1</div>
+        </div>
+
+        <div class="stat-pill gold" id="hud-coin-pill">
+          <svg width="22" height="22" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" fill="#ffc800" stroke="#070b1a" stroke-width="4"/></svg>
+          <span class="pill-val" id="hud-coins">0</span>
+        </div>
+      </div>
+
+      <div class="boss-bar-wrap" id="hud-boss-wrap">
+        <div class="boss-bar-title">TITAN BOSS</div>
+        <div class="boss-bar-track"><div class="boss-bar-fill" id="hud-boss-fill"></div></div>
+      </div>
+
+      <div class="powerup-toast-pill" id="hud-powerup">TRIPLE SHOT</div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div class="modal-backdrop" id="pause-modal">
+      <div class="modal-card">
+        <div class="modal-heading arcade-title">PAUSED</div>
+        <div class="modal-btn-col">
+          <button class="toy-btn btn-emerald modal-btn" id="btn-resume" type="button">RESUME</button>
+          <button class="toy-btn btn-cyan modal-btn" id="btn-sound" type="button">SOUND FX: ON</button>
+          <button class="toy-btn btn-slate modal-btn" id="btn-shake" type="button">SCREEN SHAKE: FULL</button>
+          <button class="toy-btn btn-coral modal-btn" id="btn-pause-home" type="button">HOME</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / STAGE CLEAR MODAL -->
+    <div class="modal-backdrop" id="result-modal">
+      <div class="modal-card" id="result-card">
+        <div class="new-best-ribbon" id="new-best-ribbon">NEW BEST!</div>
+        <div class="trophy-burst" id="result-icon"></div>
+        <div class="modal-heading arcade-title" id="result-title">STAGE CLEAR!</div>
+
+        <div class="result-score-box">
+          <div class="pill-lbl">SCORE</div>
+          <div class="result-score-val arcade-num" id="result-score">0</div>
+        </div>
+
+        <div class="result-mini-grid">
+          <div class="mini-stat">
+            <div class="mini-stat-lbl">COINS EARNED</div>
+            <div class="mini-stat-val arcade-num" style="color:#ffc800;" id="result-coins">+0</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-lbl">BEST SCORE</div>
+            <div class="mini-stat-val arcade-num" style="color:#00e5ff;" id="result-best">0</div>
+          </div>
+        </div>
+
+        <div class="modal-btn-col">
+          <button class="toy-btn btn-emerald modal-btn" id="btn-play-again" type="button">PLAY AGAIN</button>
+          <div class="modal-btn-row">
+            <button class="toy-btn btn-gold modal-btn" id="btn-revive" type="button" style="font-size:17px;">REVIVE</button>
+            <button class="toy-btn btn-slate modal-btn" id="btn-result-home" type="button" style="font-size:17px;">UPGRADE / HOME</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=10"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('unity-canvas');
+      const fxCanvas = document.getElementById('fx-canvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      const frame = document.getElementById('arcade-frame');
+      const loadingOverlay = document.getElementById('loading-overlay');
+      const loadFill = document.getElementById('load-fill');
+
+      let unityInstance = null;
+      let latestSnap = null;
+      let currentRunTotalCoins = 0;
+
+      // Resize overlay FX canvas cleanly
+      function syncFxCanvas() {
+        const rect = frame.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+        fxCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      syncFxCanvas();
+      window.addEventListener('resize', syncFxCanvas);
+
+      // FX particles: confetti & arcing flying coins
+      const particles = [];
+      let fxLoopActive = false;
+
+      function ensureFxLoop() {
+        if (fxLoopActive) return;
+        fxLoopActive = true;
+        let last = performance.now();
+        function step(now) {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          const w = frame.clientWidth;
+          const h = frame.clientHeight;
+          fxCtx.clearRect(0, 0, w, h);
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            if (p.kind === 'coin') {
+              p.t += dt / p.dur;
+              if (p.t >= 1) {
+                particles.splice(i, 1);
+                pulseElement(document.getElementById('hud-coin-pill'));
+                continue;
+              }
+              const u = 1 - p.t;
+              const x = u * u * p.sx + 2 * u * p.t * p.cx + p.t * p.t * p.tx;
+              const y = u * u * p.sy + 2 * u * p.t * p.cy + p.t * p.t * p.ty;
+              fxCtx.save();
+              fxCtx.translate(x, y);
+              fxCtx.fillStyle = '#ffc800';
+              fxCtx.strokeStyle = '#070b1a';
+              fxCtx.lineWidth = 2.5;
+              fxCtx.beginPath();
+              fxCtx.arc(0, 0, 10, 0, Math.PI * 2);
+              fxCtx.fill();
+              fxCtx.stroke();
+              fxCtx.fillStyle = '#fff59d';
+              fxCtx.beginPath();
+              fxCtx.arc(-2, -2, 4, 0, Math.PI * 2);
+              fxCtx.fill();
+              fxCtx.restore();
+            } else {
+              p.life -= dt;
+              if (p.life <= 0) { particles.splice(i, 1); continue; }
+              p.vy += 460 * dt;
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              p.rot += p.vrot * dt;
+              fxCtx.save();
+              fxCtx.globalAlpha = Math.min(1, p.life * 1.6);
+              fxCtx.translate(p.x, p.y);
+              fxCtx.rotate(p.rot);
+              fxCtx.fillStyle = p.color;
+              fxCtx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+              fxCtx.restore();
+            }
+          }
+
+          if (particles.length > 0) requestAnimationFrame(step);
+          else fxLoopActive = false;
+        }
+        requestAnimationFrame(step);
+      }
+
+      function spawnCoinArc(nx, ny) {
+        const w = frame.clientWidth;
+        const h = frame.clientHeight;
+        const coinPill = document.getElementById('hud-coin-pill').getBoundingClientRect();
+        const frameRect = frame.getBoundingClientRect();
+        const sx = Math.max(20, Math.min(w - 20, nx * w));
+        const sy = Math.max(40, Math.min(h - 40, (1 - ny) * h));
+        const tx = (coinPill.left - frameRect.left) + 18;
+        const ty = (coinPill.top - frameRect.top) + coinPill.height * 0.5;
+        particles.push({
+          kind: 'coin',
+          sx, sy,
+          cx: sx + (tx - sx) * 0.35 - 45,
+          cy: Math.min(sy, ty) - 90,
+          tx, ty,
+          t: 0,
+          dur: 0.42
+        });
+        ensureFxLoop();
+      }
+
+      function spawnConfettiBurst() {
+        const w = frame.clientWidth;
+        const h = frame.clientHeight;
+        const colors = ['#00e5ff', '#ffc800', '#ff3b6b', '#1ee66c', '#a855f7'];
+        for (let i = 0; i < 65; i++) {
+          const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.1;
+          const spd = 240 + Math.random() * 440;
+          particles.push({
+            kind: 'confetti',
+            x: w * 0.5 + (Math.random() - 0.5) * 90,
+            y: h * 0.42,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 90,
+            w: 7 + Math.random() * 6,
+            h: 5 + Math.random() * 5,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 14,
+            color: colors[i % colors.length],
+            life: 1.5 + Math.random() * 0.8
+          });
+        }
+        ensureFxLoop();
+      }
+
+      function pulseElement(el) {
+        if (!el) return;
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('pop');
+        setTimeout(() => el.classList.remove('pop'), 220);
+      }
+
+      function animateCountUp(el, targetValue, prefix = '') {
+        const start = performance.now();
+        const dur = 580;
+        function tick(now) {
+          const t = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = prefix + Math.round(targetValue * eased).toLocaleString();
+          if (t < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function sendToUnity(method, arg) {
+        if (!unityInstance) return;
+        if (arg === undefined) unityInstance.SendMessage('GameBootstrap', method);
+        else unityInstance.SendMessage('GameBootstrap', method, arg);
+      }
+
+      // Event Handler from Unity ArcadeUIBridge.jslib
+      window.BallBlastUI = {
+        onEvent: function (type, data) {
+          if (type === 'snapshot') applySnapshot(data);
+          else if (type === 'score') {
+            document.getElementById('hud-score').textContent = (data.score || 0).toLocaleString();
+            const comboEl = document.getElementById('hud-combo');
+            if (data.combo > 1) {
+              comboEl.textContent = 'x' + data.combo;
+              comboEl.classList.add('active');
+              pulseElement(document.getElementById('hud-score-pill'));
+            } else {
+              comboEl.classList.remove('active');
+            }
+          } else if (type === 'coins') {
+            currentRunTotalCoins = data.runCoins || 0;
+            document.getElementById('hud-coins').textContent = currentRunTotalCoins.toLocaleString();
+          } else if (type === 'progress') {
+            document.getElementById('hud-progress').style.width = Math.round((data.progress || 0) * 100) + '%';
+            const bossWrap = document.getElementById('hud-boss-wrap');
+            if (data.hasBoss) {
+              bossWrap.classList.add('active');
+              document.getElementById('hud-boss-fill').style.width = Math.round((data.bossRatio || 0) * 100) + '%';
+            } else {
+              bossWrap.classList.remove('active');
+            }
+          } else if (type === 'powerup') {
+            const p = document.getElementById('hud-powerup');
+            if (data.label && data.max > 0) {
+              p.textContent = data.label + ' • ' + data.remaining.toFixed(1) + 's';
+              p.classList.add('active');
+            } else {
+              p.classList.remove('active');
+            }
+          } else if (type === 'coinArc') {
+            spawnCoinArc(data.nx, data.ny);
+          } else if (type === 'upgraded') {
+            const card = document.getElementById('upg-' + data.category);
+            if (card) {
+              card.classList.remove('popped');
+              void card.offsetWidth;
+              card.classList.add('popped');
+            }
+          } else if (type === 'runEnded') {
+            showResultModal(data);
+          }
+        }
+      };
+
+      function applySnapshot(s) {
+        latestSnap = s;
+        document.getElementById('home-best').textContent = (s.bestScore || 0).toLocaleString();
+        document.getElementById('home-coins').textContent = (s.totalCoins || 0).toLocaleString();
+        document.getElementById('home-stage-badge').textContent = 'STAGE ' + s.level + ' • ' + (s.difficulty || 'EASY').toUpperCase();
+        document.getElementById('home-cannon-name').textContent = (s.cannonName || 'CLASSIC').toUpperCase() + ' CANNON';
+        document.getElementById('btn-play-txt').textContent = 'PLAY • LVL ' + s.level;
+        document.getElementById('hud-wave-lbl').textContent = 'STAGE ' + s.level + ' • ' + (s.mode || 'ARCADE');
+
+        document.getElementById('btn-sound').textContent = 'SOUND FX: ' + (s.soundEnabled ? 'ON' : 'OFF');
+        document.getElementById('btn-shake').textContent = 'SCREEN SHAKE: ' + (s.reduceShake ? 'REDUCED' : 'FULL');
+
+        if (s.upgrades) {
+          updateUpgradeCard('fireSpeed', s.upgrades.fireSpeed, s.totalCoins);
+          updateUpgradeCard('firePower', s.upgrades.firePower, s.totalCoins);
+          updateUpgradeCard('coinValue', s.upgrades.coinValue, s.totalCoins);
+        }
+
+        const scr = s.screen || 'MainMenu';
+        document.getElementById('home-screen').classList.toggle('hidden', scr !== 'MainMenu');
+        document.getElementById('hud-screen').classList.toggle('hidden', scr !== 'Playing' && scr !== 'Paused');
+        document.getElementById('pause-modal').classList.toggle('active', scr === 'Paused');
+        if (scr !== 'GameOver' && scr !== 'LevelComplete') {
+          document.getElementById('result-modal').classList.remove('active');
+        }
+      }
+
+      function updateUpgradeCard(key, info, coins) {
+        if (!info) return;
+        const btn = document.getElementById('upg-' + key);
+        document.getElementById('lvl-' + key).textContent = 'LV ' + info.level + '/' + info.max + ' (' + info.stat + ')';
+        const costEl = document.getElementById('cost-' + key);
+        if (info.cost < 0) {
+          costEl.textContent = 'MAX';
+          btn.disabled = true;
+        } else {
+          costEl.textContent = info.cost;
+          btn.disabled = coins < info.cost;
+        }
+      }
+
+      function showResultModal(res) {
+        const modal = document.getElementById('result-modal');
+        const card = document.getElementById('result-card');
+        const title = document.getElementById('result-title');
+        const icon = document.getElementById('result-icon');
+        const ribbon = document.getElementById('new-best-ribbon');
+        const playAgain = document.getElementById('btn-play-again');
+        const reviveBtn = document.getElementById('btn-revive');
+
+        card.classList.remove('victory', 'gameover');
+        card.classList.add(res.isVictory ? 'victory' : 'gameover');
+        title.textContent = res.isVictory ? ('STAGE ' + res.level + ' CLEAR!') : ('STAGE ' + res.level + ' FAILED');
+        title.style.color = res.isVictory ? '#35f27d' : '#ff5f87';
+
+        icon.innerHTML = res.isVictory
+          ? '<svg width="74" height="74" viewBox="0 0 64 64"><path d="M18 12h28v14c0 9-6 16-14 16s-14-7-14-16V12z" fill="#ffc800" stroke="#070b1a" stroke-width="4"/><path d="M18 16H9c0 8 4 12 9 13M46 16h9c0 8-4 12-9 13" fill="none" stroke="#ffc800" stroke-width="4" stroke-linecap="round"/><rect x="27" y="42" width="10" height="8" fill="#ff9500" stroke="#070b1a" stroke-width="3"/><rect x="19" y="50" width="26" height="7" rx="3" fill="#ffe047" stroke="#070b1a" stroke-width="3"/></svg>'
+          : '<svg width="72" height="72" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#ff3b6b" stroke="#070b1a" stroke-width="4"/><path d="M22 22l20 20M42 22L22 42" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>';
+
+        ribbon.classList.toggle('active', !!res.isNewBest);
+        playAgain.textContent = res.isVictory ? 'NEXT STAGE' : 'PLAY AGAIN';
+        playAgain.onclick = () => sendToUnity(res.isVictory ? 'WebNextLevel' : 'WebPlayAgain');
+        reviveBtn.style.display = res.isVictory ? 'none' : 'inline-flex';
+
+        animateCountUp(document.getElementById('result-score'), res.score || 0);
+        animateCountUp(document.getElementById('result-coins'), res.coinsEarned || 0, '+');
+        document.getElementById('result-best').textContent = (res.bestScore || 0).toLocaleString();
+
+        modal.classList.add('active');
+        if (res.isVictory || res.isNewBest) spawnConfettiBurst();
+      }
+
+      // Wire UI Buttons
+      document.getElementById('btn-play').addEventListener('click', () => {
+        document.getElementById('hud-score').textContent = '0';
+        document.getElementById('hud-coins').textContent = '0';
+        document.getElementById('hud-progress').style.width = '0%';
+        document.getElementById('hud-combo').classList.remove('active');
+        sendToUnity('WebStartGame');
+      });
+      document.getElementById('upg-fireSpeed').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'fireSpeed'));
+      document.getElementById('upg-firePower').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'firePower'));
+      document.getElementById('upg-coinValue').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'coinValue'));
+      document.getElementById('btn-cycle-cannon').addEventListener('click', () => sendToUnity('WebCycleCannon', 1));
+
+      document.getElementById('btn-pause').addEventListener('click', () => sendToUnity('WebPauseGame'));
+      document.getElementById('btn-resume').addEventListener('click', () => sendToUnity('WebResumeGame'));
+      document.getElementById('btn-sound').addEventListener('click', () => sendToUnity('WebToggleSound'));
+      document.getElementById('btn-shake').addEventListener('click', () => sendToUnity('WebToggleReduceShake'));
+      document.getElementById('btn-pause-home').addEventListener('click', () => sendToUnity('WebGoHome'));
+      document.getElementById('btn-revive').addEventListener('click', () => {
+        document.getElementById('result-modal').classList.remove('active');
+        sendToUnity('WebRevive');
+      });
+      document.getElementById('btn-result-home').addEventListener('click', () => {
+        document.getElementById('result-modal').classList.remove('active');
+        sendToUnity('WebGoHome');
+      });
+
+      // Boot Unity WebGL inside the 9:16 frame
+      createUnityInstance(canvas, {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=10",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=10",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=10",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      }, (progress) => {
+        loadFill.style.width = Math.round(progress * 100) + '%';
+      }).then((instance) => {
+        unityInstance = instance;
+        loadingOverlay.classList.add('hidden');
+        sendToUnity('WebRequestState');
+      }).catch((msg) => {
+        console.error(msg);
+        alert(msg);
+      });
+    })();
+  </script>
+</body>
+</html>

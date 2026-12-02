@@ -9,26 +9,30 @@ namespace BallBlastMania.Data
         public int BulletStreamsLevel;
         public int CritChanceLevel;
         public int BulletSpeedLevel;
+        public int CoinValueLevel;
 
         public float DamageMultiplier => 1.0f + DpsLevel * 0.5f;
         public float FireInterval => Mathf.Max(0.05f, 0.18f - FireRateLevel * 0.012f);
         public int BulletStreams => 1 + BulletStreamsLevel;
         public float CritChance => 0.08f + CritChanceLevel * 0.02f;
         public float BulletSpeedMultiplier => 1.0f + BulletSpeedLevel * 0.15f;
+        public float CoinValueMultiplier => 1.0f + CoinValueLevel * 0.25f;
 
         private static readonly int[] DpsCosts = { 15, 30, 55, 90, 140, 200, 280, 400, 550, 750 };
         private static readonly int[] FireRateCosts = { 20, 40, 70, 110, 170, 250, 350, 480, 650, 850 };
         private static readonly int[] StreamsCosts = { 50, 130, 280, 500, 850 };
         private static readonly int[] CritChanceCosts = { 60, 120, 200, 300, 430, 600, 800, 1100 };
         private static readonly int[] BulletSpeedCosts = { 80, 150, 250, 380, 530, 720, 950, 1250 };
+        private static readonly int[] CoinValueCosts = { 20, 45, 80, 130, 195, 280, 390, 530, 720, 960 };
 
         public static string GetDisplayName(UpgradeCategory cat) => cat switch
         {
-            UpgradeCategory.Dps => "DAMAGE",
-            UpgradeCategory.FireRate => "FIRE RATE",
+            UpgradeCategory.Dps => "FIRE POWER",
+            UpgradeCategory.FireRate => "FIRE SPEED",
             UpgradeCategory.BulletStreams => "STREAMS",
             UpgradeCategory.CritChance => "CRIT CHANCE",
             UpgradeCategory.BulletSpeed => "BULLET SPEED",
+            UpgradeCategory.CoinValue => "COIN VALUE",
             _ => cat.ToString().ToUpper()
         };
 
@@ -39,6 +43,7 @@ namespace BallBlastMania.Data
             UpgradeCategory.BulletStreams => 5,
             UpgradeCategory.CritChance => 8,
             UpgradeCategory.BulletSpeed => 8,
+            UpgradeCategory.CoinValue => 10,
             _ => 5
         };
 
@@ -49,6 +54,7 @@ namespace BallBlastMania.Data
             UpgradeCategory.BulletStreams => BulletStreamsLevel,
             UpgradeCategory.CritChance => CritChanceLevel,
             UpgradeCategory.BulletSpeed => BulletSpeedLevel,
+            UpgradeCategory.CoinValue => CoinValueLevel,
             _ => 0
         };
 
@@ -63,6 +69,7 @@ namespace BallBlastMania.Data
                 case UpgradeCategory.BulletStreams: copy.BulletStreamsLevel = Mathf.Min(BulletStreamsLevel + 1, max); break;
                 case UpgradeCategory.CritChance: copy.CritChanceLevel = Mathf.Min(CritChanceLevel + 1, max); break;
                 case UpgradeCategory.BulletSpeed: copy.BulletSpeedLevel = Mathf.Min(BulletSpeedLevel + 1, max); break;
+                case UpgradeCategory.CoinValue: copy.CoinValueLevel = Mathf.Min(CoinValueLevel + 1, max); break;
             }
             return copy;
         }
@@ -74,6 +81,7 @@ namespace BallBlastMania.Data
             UpgradeCategory.BulletStreams => $"{BulletStreams}",
             UpgradeCategory.CritChance => $"{Mathf.RoundToInt(CritChance * 100f)}%",
             UpgradeCategory.BulletSpeed => $"x{BulletSpeedMultiplier:0.00}",
+            UpgradeCategory.CoinValue => $"x{CoinValueMultiplier:0.00}",
             _ => ""
         };
 
@@ -87,6 +95,7 @@ namespace BallBlastMania.Data
                 UpgradeCategory.BulletStreams => StreamsCosts,
                 UpgradeCategory.CritChance => CritChanceCosts,
                 UpgradeCategory.BulletSpeed => BulletSpeedCosts,
+                UpgradeCategory.CoinValue => CoinValueCosts,
                 _ => null
             };
             if (table == null || currentLevel < 0 || currentLevel >= table.Length) return null;
