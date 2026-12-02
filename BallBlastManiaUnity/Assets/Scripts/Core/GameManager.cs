@@ -42,6 +42,7 @@ namespace BallBlastMania.Core
             public bool IsGolden;
             public Color Color;
             public BallArchetype Archetype;
+            public int SnakeSlot;
             public Ball3DView View;
         }
 
@@ -169,8 +170,7 @@ namespace BallBlastMania.Core
 
         private bool _snakeActive;
         private List<Vector2> _snakePath = new();
-        private int _snakePathOffset;
-        private float _snakePathAccum;
+        private float _snakeProgress;
 
         private bool _tetrisActive;
         private int _tetrisRowsSpawned;
@@ -181,6 +181,7 @@ namespace BallBlastMania.Core
         private float _bossSpawnTimer;
         private float _titanMinionTimer;
         private float _gravityPulseTimer;
+        private bool _lastGravityHeavy;
 
         // Input
         private float _cannonX;
@@ -334,6 +335,7 @@ namespace BallBlastMania.Core
             _formationTimer = 0f;
 
             _snakeActive = false;
+            _snakeProgress = 0f;
             _tetrisActive = false;
             _tetrisRowsSpawned = 0;
             _tetrisRowTimer = 0f;
@@ -341,6 +343,7 @@ namespace BallBlastMania.Core
             _bossSpawnTimer = 0f;
             _titanMinionTimer = 0f;
             _gravityPulseTimer = 0f;
+            _lastGravityHeavy = true;
 
             _cannonX = 0f;
             _cannon.transform.position = new Vector3(0f, CannonY, 0f);
@@ -583,35 +586,57 @@ namespace BallBlastMania.Core
             SpawnSingleBall(0f, 11.2f, halfH, hp, 0f, 0f, CannonDatabase.Hex(0xC0392B), 0, false, true, w, -99);
         }
 
+        private const float SnakeSegmentStepGap = 7f;
+
         private void SpawnSnakeChain()
         {
-            float r = CurrentLevelConfig.BallRadiusMin * 1.1f * PixelToWorld;
-            _snakePath = LevelDatabase.GenerateSnakePath(Arena3DEnvironment.ArenaHalfWidth * 2f, CurrentLevelConfig.BallCount, r);
-            _snakePathOffset = 0;
-            _snakePathAccum = 0f;
+            int count = CurrentLevelConfig.BallCount;
+            float r = CurrentLevelConfig.BallRadiusMin * 1.12f * PixelToWorld;
+            _snakePath = LevelDatabase.GenerateSnakePath(Arena3DEnvironment.ArenaHalfWidth * 2f, count, r);
+            _snakeProgress = 0f;
             _snakeActive = true;
 
-            for (int i = 0; i < CurrentLevelConfig.BallCount; i++)
+            for (int i = 0; i < count; i++)
             {
-                int idx = Mathf.Min(i, _snakePath.Count - 1);
-                Vector2 p = _snakePath[idx];
-                Color col = Color.Lerp(CannonDatabase.Hex(0x2ECC71), CannonDatabase.Hex(0x00BCD4), (float)i / Mathf.Max(1, CurrentLevelConfig.BallCount));
-                SpawnSingleBall(p.x, p.y, r, ScaledHp(UnityEngine.Random.Range(0.85f, 1.15f)), 0f, 0f, col, 0, false, false);
+                bool isHead = (i == 0);
+                float pathIdx = (count - 1 - i) * SnakeSegmentStepGap;
+                Vector2 p = SampleSnakePath(pathIdx);
+                float segR = isHead ? r * 1.24f : r;
+                int segHp = ScaledHp(isHead ? 1.55f : UnityEngine.Random.Range(0.85f, 1.15f));
+                Color col = isHead
+                    ? CannonDatabase.Hex(0xFFD32A)
+                    : Color.Lerp(CannonDatabase.Hex(0x00E5FF), CannonDatabase.Hex(0xA855F7), (float)i / Mathf.Max(1, count));
+                BallArchetype segArch = isHead
+                    ? BallArchetype.NeonGyro
+                    : (i % 2 == 1 ? BallArchetype.GemCrystal : BallArchetype.FrostIce);
+
+                SpawnSingleBall(p.x, p.y, segR, segHp, 0f, 0f, col, 0, false, false, 0f, -1, true, segArch, i);
             }
+            _vfx.SpawnFloatingText(new Vector3(0f, 8.8f, 0f), "SNAKE FORMATION!", CannonDatabase.Hex(0x00E5FF), 5.0f);
+        }
+
+        private Vector2 SampleSnakePath(float idxFloat)
+        {
+            if (_snakePath.Count == 0) return new Vector2(0f, 10f);
+            float clamped = Mathf.Clamp(idxFloat, 0f, _snakePath.Count - 1.001f);
+            int i0 = Mathf.FloorToInt(clamped);
+            int i1 = Mathf.Min(i0 + 1, _snakePath.Count - 1);
+            return Vector2.Lerp(_snakePath[i0], _snakePath[i1], clamped - i0);
         }
 
         private void SpawnTetrisRow()
         {
             if (_tetrisRowsSpawned >= CurrentLevelConfig.BallCount) return;
             int rowIdx = _tetrisRowsSpawned;
-            int blockCount = UnityEngine.Random.Range(3, 6);
+            int blockCount = UnityEngine.Random.Range(4, 6);
+            int guaranteedGap = UnityEngine.Random.Range(0, blockCount);
             float usableW = Arena3DEnvironment.ArenaHalfWidth * 2f - 0.5f;
             float blockW = (usableW - (blockCount - 1) * 0.14f) / blockCount;
             float startX = -usableW * 0.5f + blockW * 0.5f;
 
             for (int i = 0; i < blockCount; i++)
             {
-                if (UnityEngine.Random.value < 0.15f && blockCount > 3) continue; // occasional gap
+                if (i == guaranteedGap || (UnityEngine.Random.value < 0.12f && blockCount > 4)) continue;
                 float bx = startX + i * (blockW + 0.14f);
                 float bh = UnityEngine.Random.Range(0.65f, 0.95f);
                 Color col = BallPalette[(rowIdx + i) % BallPalette.Length];
@@ -622,9 +647,10 @@ namespace BallBlastMania.Core
         }
 
         private void SpawnSingleBall(float x, float y, float radius, int hp, float vx, float vy, Color color,
-            int armorHp, bool isGolden, bool isBoss, float blockWidth = 0f, int tetrisRow = -1, bool countTowardSpawned = true)
+            int armorHp, bool isGolden, bool isBoss, float blockWidth = 0f, int tetrisRow = -1, bool countTowardSpawned = true,
+            BallArchetype? overrideArchetype = null, int snakeSlot = -1)
         {
-            var archetype = ResolveBallArchetype(isGolden, isBoss, armorHp, _nextBallId);
+            var archetype = overrideArchetype ?? ResolveBallArchetype(isGolden, isBoss, armorHp, _nextBallId);
             var go = new GameObject($"Ball3D_{_nextBallId}");
             go.transform.SetParent(_entitiesRoot, false);
             go.transform.position = new Vector3(x, y, 0f);
@@ -645,6 +671,7 @@ namespace BallBlastMania.Core
                 IsGolden = isGolden,
                 Color = color,
                 Archetype = view.Archetype,
+                SnakeSlot = snakeSlot,
                 View = view
             });
 
@@ -981,15 +1008,18 @@ namespace BallBlastMania.Core
             if (_snakeActive)
             {
                 if (_balls.Count == 0 || _snakePath.Count == 0) { _snakeActive = false; return; }
-                float stepsPerSec = 1.1f + CurrentLevelConfig.LevelNumber * 0.04f;
-                _snakePathAccum += stepsPerSec * dt;
-                int steps = Mathf.FloorToInt(_snakePathAccum);
-                if (steps > 0) { _snakePathOffset += steps; _snakePathAccum -= steps; }
+                float freezeScale = ActivePowerUp == PowerUpType.Freeze ? 0.35f : 1f;
+                float slitherSpeed = (9.5f + CurrentLevelConfig.LevelNumber * 0.45f) * freezeScale;
+                _snakeProgress += slitherSpeed * dt;
+
+                int totalSlots = Mathf.Max(1, CurrentLevelConfig.BallCount);
                 for (int i = 0; i < _balls.Count; i++)
                 {
-                    int idx = Mathf.Clamp(_snakePathOffset + i, 0, _snakePath.Count - 1);
-                    _balls[i].Pos = _snakePath[idx];
-                    _balls[i].View.transform.position = new Vector3(_balls[i].Pos.x, _balls[i].Pos.y, 0f);
+                    var seg = _balls[i];
+                    if (seg.SnakeSlot < 0) continue;
+                    float pathIdx = (totalSlots - 1 - seg.SnakeSlot) * SnakeSegmentStepGap + _snakeProgress;
+                    seg.Pos = SampleSnakePath(pathIdx);
+                    seg.View.transform.position = new Vector3(seg.Pos.x, seg.Pos.y, 0f);
                 }
                 return;
             }
@@ -1017,7 +1047,14 @@ namespace BallBlastMania.Core
             if (type == LevelType.GravityPulse)
             {
                 _gravityPulseTimer += dt;
-                gravMult = ((_gravityPulseTimer % 4f) / 4f) < 0.5f ? 1.85f : 0.3f;
+                bool heavy = ((_gravityPulseTimer % 4f) / 4f) < 0.5f;
+                if (heavy != _lastGravityHeavy)
+                {
+                    _lastGravityHeavy = heavy;
+                    _vfx.SpawnFloatingText(new Vector3(0f, 10.4f, 0f), heavy ? "HEAVY GRAVITY!" : "LOW GRAVITY!",
+                        heavy ? CannonDatabase.Hex(0xFF5722) : CannonDatabase.Hex(0x00E5FF), 4.6f);
+                }
+                gravMult = heavy ? 1.85f : 0.3f;
             }
             else if (type == LevelType.Pinball) gravMult = 0.18f;
 
@@ -1182,16 +1219,23 @@ namespace BallBlastMania.Core
                 }
             }
 
+            bool snakeHeadBroken = false;
             foreach (var rb in removedBalls)
             {
+                if (rb.SnakeSlot == 0) snakeHeadBroken = true;
                 if (rb.View != null) Destroy(rb.View.gameObject);
                 _balls.Remove(rb);
             }
-            if (removedBalls.Count > 0 && _snakeActive)
+            if (snakeHeadBroken && _snakeActive)
             {
                 _snakeActive = false;
+                _arena.AddTrauma(0.45f);
+                _vfx.SpawnFloatingText(new Vector3(0f, 9.5f, 0f), "HEAD CRUSHED!", CannonDatabase.Hex(0xFFD32A), 5.2f);
                 foreach (var b in _balls)
-                    b.Vel = new Vector2(UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(1f, 3.5f));
+                {
+                    b.SnakeSlot = -1;
+                    b.Vel = new Vector2(UnityEngine.Random.Range(-2.8f, 2.8f), UnityEngine.Random.Range(2.0f, 5.2f));
+                }
             }
             _balls.AddRange(newChildren);
         }
@@ -1298,6 +1342,7 @@ namespace BallBlastMania.Core
                 IsGolden = isGolden,
                 Color = color,
                 Archetype = view.Archetype,
+                SnakeSlot = -1,
                 View = view
             };
         }

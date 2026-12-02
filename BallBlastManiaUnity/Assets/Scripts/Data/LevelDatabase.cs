@@ -35,8 +35,9 @@ namespace BallBlastMania.Data
 
         public static FormationType GetFormationType(int level)
         {
-            if (level <= 3) return FormationType.Random;
-            return NonRandomFormations[(level - 4) % NonRandomFormations.Length];
+            if (level <= 1) return FormationType.Random;
+            if (level == 2) return FormationType.VFormation;
+            return NonRandomFormations[(level - 2) % NonRandomFormations.Length];
         }
 
         public static List<FormationSlot> GenerateSlots(FormationType type, int count)
@@ -96,44 +97,28 @@ namespace BallBlastMania.Data
 
         public static List<Vector2> GenerateSnakePath(float arenaWidth, float ballCount, float ballRadius)
         {
-            float spacing = ballRadius * 2.2f;
-            float margin = ballRadius + 0.2f;
-            float leftX = -arenaWidth * 0.5f + margin;
-            float rightX = arenaWidth * 0.5f - margin;
-            float dropAmount = ballRadius * 2.4f;
+            // High-resolution continuous S-curve winding path for smooth slithering (zero jerky teleports)
+            float usableHalfW = arenaWidth * 0.5f - (ballRadius + 0.35f);
+            const float stepDist = 0.14f;
+            float descentPerSweep = Mathf.Max(1.05f, ballRadius * 2.15f);
 
-            int totalPoints = Mathf.RoundToInt(ballCount * 3 + 200);
+            int totalPoints = Mathf.RoundToInt(ballCount * 24 + 900);
             var points = new List<Vector2>(totalPoints);
 
-            float x = leftX;
-            float y = 11.5f; // Top of 3D arena
-            bool movingRight = true;
+            float y = 10.6f;
+            float phase = -Mathf.PI * 0.5f; // starts on left edge
+            float x = -usableHalfW;
+            points.Add(new Vector2(x, y));
 
-            while (points.Count < totalPoints)
+            for (int i = 1; i < totalPoints; i++)
             {
+                // Advance horizontal sweep & smooth vertical descent along sine curve
+                float dPhase = stepDist / Mathf.Max(1.5f, usableHalfW);
+                phase += dPhase;
+                x = Mathf.Sin(phase) * usableHalfW;
+                y -= (descentPerSweep * dPhase) / Mathf.PI;
+                if (y < 0.75f) y = 0.75f;
                 points.Add(new Vector2(x, y));
-                if (movingRight)
-                {
-                    x += spacing;
-                    if (x >= rightX)
-                    {
-                        x = rightX;
-                        y -= dropAmount;
-                        movingRight = false;
-                        points.Add(new Vector2(x, y));
-                    }
-                }
-                else
-                {
-                    x -= spacing;
-                    if (x <= leftX)
-                    {
-                        x = leftX;
-                        y -= dropAmount;
-                        movingRight = true;
-                        points.Add(new Vector2(x, y));
-                    }
-                }
             }
             return points;
         }
@@ -182,48 +167,54 @@ namespace BallBlastMania.Data
         {
             switch (n)
             {
-                case 6: return LevelType.MixedWave;
-                case 7: return LevelType.Rain;
-                case 8: return LevelType.GoldenWave;
-                case 9: return LevelType.Pinball;
-                case 11: return LevelType.Duel;
-                case 12: return LevelType.Armored;
-                case 13: return LevelType.Zigzag;
-                case 14: return LevelType.MiniBossDuo;
-                case 16: return LevelType.BouncyChaos;
-                case 17: return LevelType.SpeedRush;
-                case 18: return LevelType.TetrisDrop;
-                case 19: return LevelType.MeteorShower;
-                case 21: return LevelType.SplitFrenzy;
+                case 3: return LevelType.GoldenWave;
+                case 4: return LevelType.SnakeChain;
+                case 6: return LevelType.Rain;
+                case 7: return LevelType.Pinball;
+                case 8: return LevelType.TetrisDrop;
+                case 9: return LevelType.Armored;
+                case 10: return LevelType.MiniBossDuo;
+                case 11: return LevelType.SplitFrenzy;
+                case 12: return LevelType.SnakeChain;
+                case 13: return LevelType.MeteorShower;
+                case 14: return LevelType.GravityPulse;
+                case 16: return LevelType.MixedWave;
+                case 17: return LevelType.Zigzag;
+                case 18: return LevelType.SpeedRush;
+                case 19: return LevelType.Growing;
+                case 20: return LevelType.Titan;
+                case 21: return LevelType.Duel;
                 case 22: return LevelType.GoldenWave;
-                case 23: return LevelType.Growing;
-                case 24: return LevelType.MixedWave;
+                case 23: return LevelType.SnakeChain;
+                case 24: return LevelType.BouncyChaos;
                 case 26: return LevelType.Rain;
                 case 27: return LevelType.GravityPulse;
-                case 28: return LevelType.Titan;
+                case 28: return LevelType.BossSpawner;
+                case 29: return LevelType.TetrisDrop;
                 default:
-                    if (n >= 29)
+                    if (n >= 31)
                     {
-                        return ((n - 29) % 20) switch
+                        return ((n - 31) % 19) switch
                         {
-                            0 => LevelType.Rain,
-                            1 => LevelType.GoldenWave,
-                            2 => LevelType.Armored,
-                            3 => LevelType.SplitFrenzy,
-                            4 => LevelType.BouncyChaos,
-                            5 => LevelType.MiniBossDuo,
-                            6 => LevelType.MixedWave,
-                            7 => LevelType.Zigzag,
-                            8 => LevelType.SpeedRush,
-                            9 => LevelType.TetrisDrop,
-                            10 => LevelType.Growing,
-                            11 => LevelType.MeteorShower,
-                            12 => LevelType.GravityPulse,
-                            13 => LevelType.Pinball,
-                            14 => LevelType.Titan,
-                            15 => LevelType.Duel,
-                            16 => LevelType.BossSpawner,
-                            _ => null
+                            0 => LevelType.MixedWave,
+                            1 => LevelType.SnakeChain,
+                            2 => LevelType.Rain,
+                            3 => LevelType.GoldenWave,
+                            4 => LevelType.Armored,
+                            5 => LevelType.SplitFrenzy,
+                            6 => LevelType.BouncyChaos,
+                            7 => LevelType.MiniBossDuo,
+                            8 => LevelType.Zigzag,
+                            9 => LevelType.SpeedRush,
+                            10 => LevelType.TetrisDrop,
+                            11 => LevelType.Growing,
+                            12 => LevelType.MeteorShower,
+                            13 => LevelType.GravityPulse,
+                            14 => LevelType.Pinball,
+                            15 => LevelType.Titan,
+                            16 => LevelType.Duel,
+                            17 => LevelType.BossSpawner,
+                            _ => LevelType.Normal
                         };
                     }
                     return null;
@@ -234,11 +225,16 @@ namespace BallBlastMania.Data
         {
             int n = Mathf.Max(1, number);
 
-            if (n % 5 == 0)
+            // Signature milestone boss encounters before generic 5-stage bosses
+            if (n == 10 || n == 15 || n == 20)
             {
-                int bossHp = n <= 5 ? 30 : (n <= 10 ? 20 + n * 5 : (n <= 20 ? 20 + n * 6 : 20 + n * 8));
-                float bossRadius = n <= 5 ? 100f : (n <= 10 ? 110f : Mathf.Min(130f, 110f + (n - 10) * 1.5f));
-                float bossSpeed = n <= 5 ? 20f : (n <= 10 ? 30f : (n <= 20 ? 45f : Mathf.Min(90f, 50f + (n - 20) * 1f)));
+                // Handled cleanly by GetSpecialType (MiniBossDuo / BossSpawner / Titan)
+            }
+            else if (n % 5 == 0)
+            {
+                int bossHp = n <= 5 ? 36 : (n <= 15 ? 25 + n * 5 : (n <= 25 ? 30 + n * 6 : 35 + n * 8));
+                float bossRadius = n <= 5 ? 105f : (n <= 15 ? 115f : Mathf.Min(135f, 115f + (n - 15) * 1.2f));
+                float bossSpeed = n <= 5 ? 24f : (n <= 15 ? 34f : (n <= 25 ? 48f : Mathf.Min(90f, 52f + (n - 25) * 1f)));
                 return new LevelConfig
                 {
                     LevelNumber = n, BallCount = 1, BaseHp = bossHp, BallSpeed = bossSpeed,
@@ -252,39 +248,47 @@ namespace BallBlastMania.Data
             {
                 return special.Value switch
                 {
-                    LevelType.Rain => new LevelConfig { LevelNumber = n, BallCount = n <= 10 ? 15 : (n <= 20 ? 18 : Mathf.Min(25, 20 + (n - 20) / 5)), BaseHp = n <= 10 ? 2 + n / 3 : (n <= 20 ? 4 + n / 2 : 6 + n), BallSpeed = n <= 10 ? 60f : (n <= 20 ? 80f : Mathf.Min(140f, 90f + (n - 20) * 2f)), BallRadiusMin = 18f, BallRadiusMax = 28f, FormationType = FormationType.Random, LevelType = LevelType.Rain, SpeedMultiplier = 1f },
-                    LevelType.GoldenWave => new LevelConfig { LevelNumber = n, BallCount = n <= 10 ? 3 : (n <= 20 ? 4 : Mathf.Min(8, 4 + (n - 20) / 5)), BaseHp = n <= 10 ? 5 + n : (n <= 20 ? 8 + n * 2 : 10 + n * 3), BallSpeed = 30f + n * 1.5f, BallRadiusMin = 45f, BallRadiusMax = 70f, FormationType = FormationType.Wave, LevelType = LevelType.GoldenWave, SpeedMultiplier = 1f },
+                    LevelType.SnakeChain => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 6 ? 7 : (n <= 15 ? 9 : Mathf.Min(14, 9 + (n - 15) / 3)),
+                        BaseHp = n <= 6 ? 6 : (n <= 15 ? 8 + n : 12 + n * 2),
+                        BallSpeed = n <= 6 ? 26f : (n <= 15 ? 34f : 44f),
+                        BallRadiusMin = 38f, BallRadiusMax = 44f,
+                        FormationType = FormationType.Snake, LevelType = LevelType.SnakeChain, SpeedMultiplier = 1f
+                    },
+                    LevelType.Rain => new LevelConfig { LevelNumber = n, BallCount = n <= 10 ? 12 : (n <= 20 ? 16 : Mathf.Min(25, 18 + (n - 20) / 5)), BaseHp = n <= 10 ? 3 + n / 2 : (n <= 20 ? 5 + n / 2 : 7 + n), BallSpeed = n <= 10 ? 58f : (n <= 20 ? 80f : Mathf.Min(140f, 90f + (n - 20) * 2f)), BallRadiusMin = 22f, BallRadiusMax = 32f, FormationType = FormationType.Random, LevelType = LevelType.Rain, SpeedMultiplier = 1f },
+                    LevelType.GoldenWave => new LevelConfig { LevelNumber = n, BallCount = n <= 10 ? 4 : (n <= 20 ? 5 : Mathf.Min(8, 5 + (n - 20) / 5)), BaseHp = n <= 10 ? 6 + n : (n <= 20 ? 9 + n * 2 : 12 + n * 3), BallSpeed = 30f + n * 1.5f, BallRadiusMin = 48f, BallRadiusMax = 70f, FormationType = FormationType.Wave, LevelType = LevelType.GoldenWave, SpeedMultiplier = 1f },
                     LevelType.Armored => new LevelConfig { LevelNumber = n, BallCount = n <= 15 ? 3 : (n <= 25 ? 4 : Mathf.Min(7, 4 + (n - 25) / 5)), BaseHp = n <= 15 ? 8 + n * 2 : (n <= 25 ? 10 + n * 3 : 12 + n * 4), BallSpeed = 35f + n * 2f, BallRadiusMin = 50f, BallRadiusMax = 75f, FormationType = FormationType.Line, LevelType = LevelType.Armored, SpeedMultiplier = 1f },
-                    LevelType.MiniBossDuo => new LevelConfig { LevelNumber = n, BallCount = 2, BaseHp = n <= 15 ? 20 + n * 3 : (n <= 25 ? 25 + n * 5 : 30 + n * 7), BallSpeed = 25f + n * 1f, BallRadiusMin = n <= 15 ? 80f : (n <= 25 ? 90f : Mathf.Min(110f, 90f + (n - 25))), BallRadiusMax = n <= 15 ? 80f : (n <= 25 ? 90f : Mathf.Min(110f, 90f + (n - 25))), FormationType = FormationType.Random, LevelType = LevelType.MiniBossDuo, IsBoss = true, SpeedMultiplier = 1f },
-                    LevelType.SpeedRush => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 4 : Mathf.Min(8, 4 + (n - 20) / 4), BaseHp = n <= 20 ? 5 + n * 2 : 8 + n * 3, BallSpeed = 60f + n * 2.5f, BallRadiusMin = 35f, BallRadiusMax = 55f, FormationType = FormationType.Cascade, LevelType = LevelType.SpeedRush, SpeedMultiplier = 1.5f },
-                    LevelType.TetrisDrop => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 8 : (n <= 30 ? 10 : Mathf.Min(15, 10 + (n - 30) / 5)), BaseHp = n <= 20 ? 3 + n / 2 : (n <= 30 ? 5 + n : 8 + n * 2), BallSpeed = 40f + n * 1.5f, BallRadiusMin = 30f, BallRadiusMax = 35f, FormationType = FormationType.Random, LevelType = LevelType.TetrisDrop, SpeedMultiplier = 1f },
-                    LevelType.SplitFrenzy => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 25 ? 40 + n * 2 : 50 + n * 3, BallSpeed = 25f, BallRadiusMin = 120f, BallRadiusMax = 120f, FormationType = FormationType.Random, LevelType = LevelType.SplitFrenzy, SpeedMultiplier = 1f },
-                    LevelType.MixedWave => new LevelConfig { LevelNumber = n, BallCount = n <= 25 ? 5 : (n <= 35 ? 6 : Mathf.Min(10, 6 + (n - 35) / 5)), BaseHp = n <= 25 ? 8 + n * 2 : 12 + n * 3, BallSpeed = 35f + n * 2f, BallRadiusMin = 35f, BallRadiusMax = 75f, FormationType = FormationType.Wave, LevelType = LevelType.MixedWave, SpeedMultiplier = 1f },
-                    LevelType.MeteorShower => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 6 : (n <= 30 ? 8 : Mathf.Min(14, 8 + (n - 30) / 4)), BaseHp = n <= 20 ? 4 + n : (n <= 30 ? 6 + n * 2 : 8 + n * 3), BallSpeed = 120f + n * 3f, BallRadiusMin = 30f, BallRadiusMax = 55f, FormationType = FormationType.Random, LevelType = LevelType.MeteorShower, SpeedMultiplier = 1f },
-                    LevelType.Titan => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 30 ? 60 + n * 5 : 80 + n * 8, BallSpeed = 15f, BallRadiusMin = n <= 30 ? 140f : Mathf.Min(160f, 140f + (n - 30) * 0.5f), BallRadiusMax = n <= 30 ? 140f : Mathf.Min(160f, 140f + (n - 30) * 0.5f), FormationType = FormationType.Random, LevelType = LevelType.Titan, IsBoss = true, SpeedMultiplier = 1f },
-                    LevelType.GravityPulse => new LevelConfig { LevelNumber = n, BallCount = n <= 28 ? 4 : (n <= 38 ? 5 : Mathf.Min(8, 5 + (n - 38) / 4)), BaseHp = n <= 28 ? 8 + n * 2 : 12 + n * 3, BallSpeed = 40f + n * 2f, BallRadiusMin = 35f, BallRadiusMax = 65f, FormationType = FormationType.Diamond, LevelType = LevelType.GravityPulse, SpeedMultiplier = 1f },
-                    LevelType.Pinball => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 3 : (n <= 22 ? 4 : Mathf.Min(7, 4 + (n - 22) / 4)), BaseHp = n <= 12 ? 5 + n * 2 : (n <= 22 ? 8 + n * 3 : 10 + n * 4), BallSpeed = 80f + n * 3f, BallRadiusMin = 25f, BallRadiusMax = 45f, FormationType = FormationType.Pincer, LevelType = LevelType.Pinball, SpeedMultiplier = 1f },
-                    LevelType.BouncyChaos => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 4 : (n <= 30 ? 5 : Mathf.Min(9, 5 + (n - 30) / 4)), BaseHp = n <= 20 ? 6 + n * 2 : 10 + n * 3, BallSpeed = 50f + n * 3f, BallRadiusMin = 30f, BallRadiusMax = 60f, FormationType = FormationType.Random, LevelType = LevelType.BouncyChaos, SpeedMultiplier = 1f },
-                    LevelType.Growing => new LevelConfig { LevelNumber = n, BallCount = n <= 25 ? 3 : (n <= 35 ? 4 : Mathf.Min(7, 4 + (n - 35) / 5)), BaseHp = n <= 25 ? 6 + n * 2 : 10 + n * 3, BallSpeed = 25f + n * 1.2f, BallRadiusMin = 25f, BallRadiusMax = 45f, FormationType = FormationType.Wave, LevelType = LevelType.Growing, SpeedMultiplier = 1f },
-                    LevelType.Zigzag => new LevelConfig { LevelNumber = n, BallCount = n <= 15 ? 4 : (n <= 25 ? 5 : Mathf.Min(8, 5 + (n - 25) / 4)), BaseHp = n <= 15 ? 6 + n * 2 : (n <= 25 ? 8 + n * 3 : 10 + n * 4), BallSpeed = 35f + n * 2f, BallRadiusMin = 35f, BallRadiusMax = 65f, FormationType = FormationType.Snake, LevelType = LevelType.Zigzag, SpeedMultiplier = 1f },
-                    LevelType.BossSpawner => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 10 ? 80 + n * 8 : (n <= 20 ? 100 + n * 10 : 120 + n * 12), BallSpeed = 60f + n * 3f, BallRadiusMin = 50f, BallRadiusMax = 50f, FormationType = FormationType.Random, LevelType = LevelType.BossSpawner, IsBoss = true, SpeedMultiplier = 1f },
+                    LevelType.MiniBossDuo => new LevelConfig { LevelNumber = n, BallCount = 2, BaseHp = n <= 15 ? 22 + n * 3 : (n <= 25 ? 26 + n * 5 : 32 + n * 7), BallSpeed = 25f + n * 1f, BallRadiusMin = n <= 15 ? 80f : (n <= 25 ? 90f : Mathf.Min(110f, 90f + (n - 25))), BallRadiusMax = n <= 15 ? 80f : (n <= 25 ? 90f : Mathf.Min(110f, 90f + (n - 25))), FormationType = FormationType.Random, LevelType = LevelType.MiniBossDuo, IsBoss = true, SpeedMultiplier = 1f },
+                    LevelType.SpeedRush => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 5 : Mathf.Min(8, 5 + (n - 20) / 4), BaseHp = n <= 20 ? 6 + n * 2 : 8 + n * 3, BallSpeed = 58f + n * 2.2f, BallRadiusMin = 35f, BallRadiusMax = 55f, FormationType = FormationType.Cascade, LevelType = LevelType.SpeedRush, SpeedMultiplier = 1.45f },
+                    LevelType.TetrisDrop => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 6 : (n <= 25 ? 9 : Mathf.Min(14, 9 + (n - 25) / 5)), BaseHp = n <= 12 ? 4 + n / 2 : (n <= 25 ? 6 + n : 8 + n * 2), BallSpeed = 38f + n * 1.4f, BallRadiusMin = 30f, BallRadiusMax = 35f, FormationType = FormationType.Random, LevelType = LevelType.TetrisDrop, SpeedMultiplier = 1f },
+                    LevelType.SplitFrenzy => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 25 ? 36 + n * 2 : 48 + n * 3, BallSpeed = 26f, BallRadiusMin = 115f, BallRadiusMax = 115f, FormationType = FormationType.Random, LevelType = LevelType.SplitFrenzy, SpeedMultiplier = 1f },
+                    LevelType.MixedWave => new LevelConfig { LevelNumber = n, BallCount = n <= 25 ? 5 : (n <= 35 ? 6 : Mathf.Min(10, 6 + (n - 35) / 5)), BaseHp = n <= 25 ? 8 + n * 2 : 12 + n * 3, BallSpeed = 35f + n * 2f, BallRadiusMin = 38f, BallRadiusMax = 75f, FormationType = FormationType.Wave, LevelType = LevelType.MixedWave, SpeedMultiplier = 1f },
+                    LevelType.MeteorShower => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 6 : (n <= 30 ? 8 : Mathf.Min(14, 8 + (n - 30) / 4)), BaseHp = n <= 20 ? 5 + n : (n <= 30 ? 7 + n * 2 : 9 + n * 3), BallSpeed = 115f + n * 2.5f, BallRadiusMin = 32f, BallRadiusMax = 55f, FormationType = FormationType.Random, LevelType = LevelType.MeteorShower, SpeedMultiplier = 1f },
+                    LevelType.Titan => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 30 ? 65 + n * 5 : 85 + n * 8, BallSpeed = 18f, BallRadiusMin = n <= 30 ? 135f : Mathf.Min(160f, 135f + (n - 30) * 0.5f), BallRadiusMax = n <= 30 ? 135f : Mathf.Min(160f, 135f + (n - 30) * 0.5f), FormationType = FormationType.Random, LevelType = LevelType.Titan, IsBoss = true, SpeedMultiplier = 1f },
+                    LevelType.GravityPulse => new LevelConfig { LevelNumber = n, BallCount = n <= 28 ? 4 : (n <= 38 ? 5 : Mathf.Min(8, 5 + (n - 38) / 4)), BaseHp = n <= 28 ? 8 + n * 2 : 12 + n * 3, BallSpeed = 38f + n * 1.8f, BallRadiusMin = 38f, BallRadiusMax = 65f, FormationType = FormationType.Diamond, LevelType = LevelType.GravityPulse, SpeedMultiplier = 1f },
+                    LevelType.Pinball => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 4 : (n <= 22 ? 5 : Mathf.Min(8, 5 + (n - 22) / 4)), BaseHp = n <= 12 ? 6 + n * 2 : (n <= 22 ? 9 + n * 3 : 12 + n * 4), BallSpeed = 75f + n * 2.5f, BallRadiusMin = 28f, BallRadiusMax = 46f, FormationType = FormationType.Pincer, LevelType = LevelType.Pinball, SpeedMultiplier = 1f },
+                    LevelType.BouncyChaos => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 5 : (n <= 30 ? 6 : Mathf.Min(9, 6 + (n - 30) / 4)), BaseHp = n <= 20 ? 7 + n * 2 : 10 + n * 3, BallSpeed = 50f + n * 2.6f, BallRadiusMin = 34f, BallRadiusMax = 60f, FormationType = FormationType.Random, LevelType = LevelType.BouncyChaos, SpeedMultiplier = 1f },
+                    LevelType.Growing => new LevelConfig { LevelNumber = n, BallCount = n <= 25 ? 4 : (n <= 35 ? 5 : Mathf.Min(7, 5 + (n - 35) / 5)), BaseHp = n <= 25 ? 6 + n * 2 : 10 + n * 3, BallSpeed = 26f + n * 1.2f, BallRadiusMin = 28f, BallRadiusMax = 45f, FormationType = FormationType.Wave, LevelType = LevelType.Growing, SpeedMultiplier = 1f },
+                    LevelType.Zigzag => new LevelConfig { LevelNumber = n, BallCount = n <= 15 ? 4 : (n <= 25 ? 5 : Mathf.Min(8, 5 + (n - 25) / 4)), BaseHp = n <= 15 ? 7 + n * 2 : (n <= 25 ? 9 + n * 3 : 11 + n * 4), BallSpeed = 35f + n * 2f, BallRadiusMin = 36f, BallRadiusMax = 64f, FormationType = FormationType.Snake, LevelType = LevelType.Zigzag, SpeedMultiplier = 1f },
+                    LevelType.BossSpawner => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 15 ? 75 + n * 6 : (n <= 25 ? 95 + n * 9 : 115 + n * 12), BallSpeed = 60f + n * 2.5f, BallRadiusMin = 50f, BallRadiusMax = 50f, FormationType = FormationType.Random, LevelType = LevelType.BossSpawner, IsBoss = true, SpeedMultiplier = 1f },
                     LevelType.Duel => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 5 : (n <= 22 ? 6 : Mathf.Min(10, 6 + (n - 22) / 5)), BaseHp = n <= 12 ? 10 + n * 3 : (n <= 22 ? 15 + n * 4 : 20 + n * 5), BallSpeed = 30f + n * 1.5f, BallRadiusMin = 55f, BallRadiusMax = 85f, FormationType = FormationType.Random, LevelType = LevelType.Duel, SpeedMultiplier = 1f },
                     _ => CreateNormalConfig(n, LevelType.Normal)
                 };
             }
 
-            bool isSnake = n >= 33 && n % 10 == 3;
-            return CreateNormalConfig(n, isSnake ? LevelType.SnakeChain : LevelType.Normal);
+            return CreateNormalConfig(n, LevelType.Normal);
         }
 
         private static LevelConfig CreateNormalConfig(int n, LevelType type)
         {
-            int ballCount = n <= 2 ? 1 : (n <= 4 ? 2 : (n <= 9 ? Mathf.Clamp(2 + (n - 5) / 2, 2, 3) : (n <= 14 ? Mathf.Clamp(3 + (n - 10) / 2, 3, 5) : (n <= 19 ? Mathf.Clamp(4 + (n - 15) / 2, 4, 7) : Mathf.Clamp(5 + (n - 20) / 3, 5, 15)))));
-            int baseHp = n <= 4 ? 4 + n : (n <= 9 ? 6 + n * 2 : (n <= 19 ? 8 + n * 3 : 10 + n * 4));
-            float radiusMin = n <= 4 ? 75f : (n <= 9 ? 65f : (n <= 19 ? 55f : 50f));
-            float radiusMax = n <= 4 ? 95f : (n <= 9 ? 85f : (n <= 19 ? 78f : Mathf.Min(85f, 70f + n * 0.3f)));
-            float ballSpeed = n <= 2 ? 15f : (n <= 4 ? 22f : (n <= 9 ? 25f + (n - 5) * 5f : (n <= 19 ? 45f + (n - 10) * 4f : Mathf.Min(130f, 80f + (n - 20) * 2f))));
-            FormationType formation = n <= 9 ? FormationType.Random : GetFormationType(n);
+            int ballCount = n == 1 ? 3 : (n == 2 ? 4 : (n <= 9 ? Mathf.Clamp(3 + (n - 3) / 2, 3, 5) : (n <= 19 ? Mathf.Clamp(4 + (n - 10) / 2, 4, 7) : Mathf.Clamp(6 + (n - 20) / 3, 6, 15))));
+            int baseHp = n <= 2 ? 6 + n * 2 : (n <= 9 ? 7 + n * 2 : (n <= 19 ? 9 + n * 3 : 12 + n * 4));
+            float radiusMin = n <= 4 ? 62f : (n <= 9 ? 58f : (n <= 19 ? 52f : 48f));
+            float radiusMax = n <= 4 ? 86f : (n <= 9 ? 82f : (n <= 19 ? 76f : Mathf.Min(85f, 70f + n * 0.3f)));
+            float ballSpeed = n <= 2 ? 18f : (n <= 4 ? 22f : (n <= 9 ? 26f + (n - 5) * 4f : (n <= 19 ? 45f + (n - 10) * 3.5f : Mathf.Min(130f, 80f + (n - 20) * 2f))));
+            FormationType formation = GetFormationType(n);
 
             return new LevelConfig
             {

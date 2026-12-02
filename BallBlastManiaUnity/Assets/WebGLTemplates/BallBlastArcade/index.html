@@ -899,7 +899,7 @@
     </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=11"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=13"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -937,7 +937,10 @@
           last = now;
           const w = frame.clientWidth;
           const h = frame.clientHeight;
-          fxCtx.clearRect(0, 0, w, h);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+          fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+          fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
           for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
@@ -1210,9 +1213,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=11",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=11",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=11",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=13",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=13",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=13",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
