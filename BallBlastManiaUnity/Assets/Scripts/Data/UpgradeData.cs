@@ -11,8 +11,8 @@ namespace BallBlastMania.Data
         public int BulletSpeedLevel;
         public int CoinValueLevel;
 
-        public float DamageMultiplier => 1.0f + DpsLevel * 0.5f;
-        public float FireInterval => Mathf.Max(0.05f, 0.18f - FireRateLevel * 0.012f);
+        public float DamageMultiplier => 1.0f + DpsLevel * 0.55f;
+        public float FireInterval => Mathf.Max(0.035f, 0.18f / (1f + FireRateLevel * 0.12f));
         public int BulletStreams => 1 + BulletStreamsLevel;
         public float CritChance => 0.08f + CritChanceLevel * 0.02f;
         public float BulletSpeedMultiplier => 1.0f + BulletSpeedLevel * 0.15f;
@@ -38,13 +38,13 @@ namespace BallBlastMania.Data
 
         public static int GetMaxLevel(UpgradeCategory cat) => cat switch
         {
-            UpgradeCategory.Dps => 10,
-            UpgradeCategory.FireRate => 10,
+            UpgradeCategory.Dps => 50,
+            UpgradeCategory.FireRate => 50,
             UpgradeCategory.BulletStreams => 5,
             UpgradeCategory.CritChance => 8,
             UpgradeCategory.BulletSpeed => 8,
-            UpgradeCategory.CoinValue => 10,
-            _ => 5
+            UpgradeCategory.CoinValue => 50,
+            _ => 10
         };
 
         public int GetLevelFor(UpgradeCategory cat) => cat switch
@@ -87,7 +87,7 @@ namespace BallBlastMania.Data
 
         public static int? GetCost(UpgradeCategory cat, int currentLevel)
         {
-            if (currentLevel >= GetMaxLevel(cat)) return null;
+            if (currentLevel < 0 || currentLevel >= GetMaxLevel(cat)) return null;
             int[] table = cat switch
             {
                 UpgradeCategory.Dps => DpsCosts,
@@ -98,8 +98,11 @@ namespace BallBlastMania.Data
                 UpgradeCategory.CoinValue => CoinValueCosts,
                 _ => null
             };
-            if (table == null || currentLevel < 0 || currentLevel >= table.Length) return null;
-            return table[currentLevel];
+            if (table == null) return null;
+            if (currentLevel < table.Length) return table[currentLevel];
+            int extra = currentLevel - table.Length + 1;
+            int scaled = Mathf.RoundToInt(table[table.Length - 1] * Mathf.Pow(1.16f, extra));
+            return Mathf.Max(table[table.Length - 1] + extra * 120, (scaled / 10) * 10);
         }
     }
 

@@ -99,7 +99,12 @@ namespace BallBlastMania.Data
         GravityPulse,
         Pinball,
         Duel,
-        BossSpawner
+        BossSpawner,
+        FerrisWheel,
+        BombChain,
+        PendulumSwing,
+        ShieldGates,
+        PinataBonus
     }
 
     public enum FormationType

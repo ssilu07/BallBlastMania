@@ -1023,17 +1023,22 @@
       <div class="modal-card levels-card">
         <div class="levels-header">
           <div>
-            <div class="arcade-title" style="font-size:22px;line-height:1;">LEVELS (TEST)</div>
-            <div style="font-size:11px;font-weight:800;color:#93c5fd;margin-top:2px;">Tap any stage to inspect &amp; play immediately</div>
+            <div class="arcade-title" style="font-size:22px;line-height:1;">LEVELS (ENDLESS)</div>
+            <div style="font-size:11px;font-weight:800;color:#93c5fd;margin-top:2px;">Tap any stage or jump to 1–9999+</div>
           </div>
           <button class="toy-btn btn-coral levels-close-btn" id="btn-close-levels" type="button" aria-label="Close">×</button>
+        </div>
+        <div style="display:flex;gap:8px;width:100%;margin-bottom:8px;">
+          <input id="jump-level-input" type="number" min="1" max="9999" placeholder="Jump to level (e.g. 50, 105, 1000)"
+                 style="flex:1;padding:8px 12px;border-radius:12px;border:2px solid rgba(0,229,255,0.45);background:#0c132b;color:#fff;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;outline:none;" />
+          <button class="toy-btn btn-emerald" id="btn-jump-level" type="button" style="padding:0 16px;height:38px;border-radius:12px;font-size:15px;">GO</button>
         </div>
         <div class="levels-grid" id="levels-grid"></div>
       </div>
     </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=16"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=17"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -1359,6 +1364,16 @@
       document.getElementById('btn-cycle-theme').addEventListener('click', () => sendToUnity('WebCycleTheme'));
       document.getElementById('btn-open-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.add('active'));
       document.getElementById('btn-close-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.remove('active'));
+      document.getElementById('btn-jump-level').addEventListener('click', () => {
+        const inp = document.getElementById('jump-level-input');
+        const target = Math.max(1, Math.min(9999, parseInt(inp.value, 10) || 1));
+        document.getElementById('levels-modal').classList.remove('active');
+        document.getElementById('hud-score').textContent = '0';
+        document.getElementById('hud-coins').textContent = '0';
+        document.getElementById('hud-progress').style.width = '0%';
+        document.getElementById('hud-combo').classList.remove('active');
+        sendToUnity('WebStartSpecificLevel', target);
+      });
 
       document.getElementById('btn-pause').addEventListener('click', () => sendToUnity('WebPauseGame'));
       document.getElementById('btn-resume').addEventListener('click', () => sendToUnity('WebResumeGame'));
@@ -1377,9 +1392,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=16",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=16",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=16",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=17",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=17",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=17",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},

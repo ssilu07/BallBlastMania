@@ -45,7 +45,32 @@ namespace BallBlastMania.Core
             public Color Color;
             public BallArchetype Archetype;
             public int SnakeSlot;
+            public bool IsBombBall;
+            public bool IsOrbitCore;
+            public bool IsOrbitSatellite;
+            public float OrbitAngle;
+            public float OrbitRadius;
+            public float OrbitSpeed;
+            public bool IsPendulum;
+            public float PendulumCenterX;
+            public float PendulumAmp;
+            public float PendulumFreq;
+            public float PendulumPhase;
+            public bool IsPinata;
+            public int PinataHitCounter;
             public Ball3DView View;
+        }
+
+        private class ShieldGateEntity
+        {
+            public Vector2 Pos;
+            public float HalfWidth;
+            public float HalfHeight;
+            public float CenterX;
+            public float MoveAmp;
+            public float MoveSpeed;
+            public float Phase;
+            public Transform Transform;
         }
 
         private class BulletEntity
@@ -186,6 +211,11 @@ namespace BallBlastMania.Core
         private float _titanMinionTimer;
         private float _gravityPulseTimer;
         private bool _lastGravityHeavy;
+        private bool _ferrisActive;
+        private Vector2 _ferrisCenter;
+        private float _ferrisDirX;
+        private float _pinataTimer;
+        private readonly List<ShieldGateEntity> _shieldGates = new();
 
         // Input
         private float _cannonX;
@@ -359,6 +389,10 @@ namespace BallBlastMania.Core
             _titanMinionTimer = 0f;
             _gravityPulseTimer = 0f;
             _lastGravityHeavy = true;
+            _ferrisActive = false;
+            _ferrisCenter = new Vector2(0f, 9.6f);
+            _ferrisDirX = 1f;
+            _pinataTimer = 0f;
 
             _cannonX = 0f;
             _cannon.transform.position = new Vector3(0f, CannonY, 0f);
@@ -452,6 +486,8 @@ namespace BallBlastMania.Core
             _coins.Clear();
             foreach (var p in _powerUps) if (p.Transform != null) Destroy(p.Transform.gameObject);
             _powerUps.Clear();
+            foreach (var g in _shieldGates) if (g.Transform != null) Destroy(g.Transform.gameObject);
+            _shieldGates.Clear();
             _vfx?.ClearAll();
         }
 
@@ -502,11 +538,139 @@ namespace BallBlastMania.Core
                 case LevelType.MeteorShower:
                     for (int i = 0; i < Mathf.Min(3, CurrentLevelConfig.BallCount); i++) SpawnMeteorBall();
                     break;
+                case LevelType.FerrisWheel:
+                    SpawnFerrisWheel();
+                    break;
+                case LevelType.BombChain:
+                    int bombInit = Mathf.Min(3, CurrentLevelConfig.BallCount);
+                    for (int i = 0; i < bombInit; i++) SpawnStandardForMode();
+                    _vfx.SpawnFloatingText(new Vector3(0f, 9.2f, 0f), "BOMB CHAIN!", CannonDatabase.Hex(0xFF3838), 5.0f);
+                    break;
+                case LevelType.PendulumSwing:
+                    SpawnPendulumWave();
+                    break;
+                case LevelType.ShieldGates:
+                    SpawnShieldGates();
+                    int gateInit = Mathf.Min(2 + bonus, CurrentLevelConfig.BallCount);
+                    for (int i = 0; i < gateInit; i++) SpawnStandardForMode();
+                    _vfx.SpawnFloatingText(new Vector3(0f, 9.2f, 0f), "SHIELD GATES!", CannonDatabase.Hex(0x00E5FF), 5.0f);
+                    break;
+                case LevelType.PinataBonus:
+                    SpawnPinataBonus();
+                    break;
                 default:
                     int initCount = Mathf.Min(1 + bonus, CurrentLevelConfig.BallCount);
                     for (int i = 0; i < initCount; i++) SpawnStandardForMode();
                     break;
             }
+        }
+
+        private void SpawnFerrisWheel()
+        {
+            _ferrisActive = true;
+            _ferrisCenter = new Vector2(0f, 9.6f);
+            _ferrisDirX = 1f;
+
+            // Central golden core
+            float coreR = 0.68f;
+            int coreHp = Mathf.Max(8, ScaledHp(1.5f));
+            SpawnSingleBall(_ferrisCenter.x, _ferrisCenter.y, coreR, coreHp, 0f, 0f,
+                CannonDatabase.Hex(0xFFD700), 0, true, false, 0f, -1, true, BallArchetype.GoldOre);
+            if (_balls.Count > 0)
+            {
+                _balls[_balls.Count - 1].IsOrbitCore = true;
+            }
+
+            // Orbiting satellites
+            int satCount = Mathf.Max(4, CurrentLevelConfig.BallCount - 1);
+            float orbitR = 2.05f;
+            float satR = 0.42f;
+            float speed = 1.25f + Mathf.Min(0.75f, CurrentLevelConfig.LevelNumber * 0.02f);
+            for (int i = 0; i < satCount; i++)
+            {
+                float ang = (Mathf.PI * 2f * i) / satCount;
+                float sx = _ferrisCenter.x + Mathf.Cos(ang) * orbitR;
+                float sy = _ferrisCenter.y + Mathf.Sin(ang) * orbitR;
+                Color col = BallPalette[i % BallPalette.Length];
+                BallArchetype arch = (i % 3 == 0) ? BallArchetype.GemCrystal : (i % 3 == 1 ? BallArchetype.NeonGyro : BallArchetype.FrostIce);
+                SpawnSingleBall(sx, sy, satR, Mathf.Max(4, ScaledHp(0.8f)), 0f, 0f, col, 0, false, false, 0f, -1, true, arch);
+                var sat = _balls[_balls.Count - 1];
+                sat.IsOrbitSatellite = true;
+                sat.OrbitAngle = ang;
+                sat.OrbitRadius = orbitR;
+                sat.OrbitSpeed = speed;
+            }
+            _vfx.SpawnFloatingText(new Vector3(0f, 9.0f, 0f), "FERRIS WHEEL!", CannonDatabase.Hex(0xFFD700), 5.0f);
+        }
+
+        private void SpawnPendulumWave()
+        {
+            int count = Mathf.Max(3, CurrentLevelConfig.BallCount);
+            float baseR = 0.56f;
+            for (int i = 0; i < count; i++)
+            {
+                float y = 9.4f + i * 1.15f;
+                float amp = Mathf.Lerp(2.1f, 3.2f, (i % 3) * 0.5f);
+                float freq = 1.35f + (i % 2) * 0.35f;
+                float phase = i * 1.45f;
+                float startX = Mathf.Sin(phase) * amp;
+                Color col = BallPalette[(i * 2) % BallPalette.Length];
+                BallArchetype arch = (i % 2 == 0) ? BallArchetype.NeonGyro : BallArchetype.GemCrystal;
+                SpawnSingleBall(startX, y, baseR, Mathf.Max(5, ScaledHp(0.95f)), 0f, 0f, col, 0, false, false, 0f, -1, true, arch);
+                var b = _balls[_balls.Count - 1];
+                b.IsPendulum = true;
+                b.PendulumCenterX = 0f;
+                b.PendulumAmp = amp;
+                b.PendulumFreq = freq;
+                b.PendulumPhase = phase;
+            }
+            _vfx.SpawnFloatingText(new Vector3(0f, 9.2f, 0f), "PENDULUM SWING!", CannonDatabase.Hex(0xA55EEA), 5.0f);
+        }
+
+        private void SpawnShieldGates()
+        {
+            // 2 sleek moving 3D bumper bars at mid-height sliding out of phase so a wide firing gap always exists
+            Material gateMat = MaterialLibrary.GetCachedLit("ShieldGateBar", CannonDatabase.Hex(0x0EA5E9), 0.35f, 0.85f, CannonDatabase.Hex(0x38BDF8), 1.4f);
+            float[] heights = { 4.5f, 6.3f };
+            for (int i = 0; i < heights.Length; i++)
+            {
+                float hw = 1.15f;
+                float hh = 0.22f;
+                float phase = i * Mathf.PI;
+                float startX = Mathf.Sin(phase) * 2.4f;
+                var go = ProceduralMeshFactory.CreateMeshObject(
+                    $"ShieldGate_{i}",
+                    ProceduralMeshFactory.GetPrimitiveMesh(PrimitiveType.Cube),
+                    _entitiesRoot,
+                    gateMat,
+                    new Vector3(startX, heights[i], 0f),
+                    Vector3.zero,
+                    new Vector3(hw * 2f, hh * 2f, 0.55f));
+                _shieldGates.Add(new ShieldGateEntity
+                {
+                    Pos = new Vector2(startX, heights[i]),
+                    HalfWidth = hw,
+                    HalfHeight = hh,
+                    CenterX = 0f,
+                    MoveAmp = 2.45f,
+                    MoveSpeed = 1.55f + i * 0.25f,
+                    Phase = phase,
+                    Transform = go.transform
+                });
+            }
+        }
+
+        private void SpawnPinataBonus()
+        {
+            _pinataTimer = 15f;
+            float r = CurrentLevelConfig.BallRadiusMax * PixelToWorld;
+            int hp = Mathf.Max(20, ScaledHp(1f));
+            SpawnSingleBall(0f, 7.8f, r, hp, 0f, 0f, CannonDatabase.Hex(0xFFD700), 0, true, false, 0f, -1, true, BallArchetype.GoldOre);
+            if (_balls.Count > 0)
+            {
+                _balls[_balls.Count - 1].IsPinata = true;
+            }
+            _vfx.SpawnFloatingText(new Vector3(0f, 9.6f, 0f), "PIÑATA COIN BONUS!", CannonDatabase.Hex(0xFFD700), 5.2f);
         }
 
         private int ScaledHp(float mult) => Mathf.Max(1, Mathf.RoundToInt(CurrentLevelConfig.BaseHp * CurrentDifficulty.HpMultiplier() * mult));
@@ -523,6 +687,7 @@ namespace BallBlastMania.Core
             float spd = ScaledSpeed();
 
             bool isGolden = t == LevelType.GoldenWave;
+            bool isBombBall = t == LevelType.BombChain && (_ballsSpawned % 2 == 1);
             int armorHp = t == LevelType.Armored ? Mathf.Max(2, Mathf.RoundToInt(hp * UnityEngine.Random.Range(0.3f, 0.5f))) : 0;
             Color col = BallPalette[UnityEngine.Random.Range(0, BallPalette.Length)];
 
@@ -532,7 +697,8 @@ namespace BallBlastMania.Core
                 if (roll > 0.7f) isGolden = true;
                 else if (roll > 0.4f) armorHp = Mathf.Max(2, Mathf.RoundToInt(hp * 0.4f));
             }
-            if (isGolden) col = CannonDatabase.Hex(0xFFD700);
+            if (isBombBall) col = CannonDatabase.Hex(0xFF2E4D);
+            else if (isGolden) col = CannonDatabase.Hex(0xFFD700);
             else if (armorHp > 0) col = CannonDatabase.Hex(0x7F8C8D);
             else if (t == LevelType.Growing) col = CannonDatabase.Hex(0x2ECC71);
             else if (t == LevelType.Zigzag) col = CannonDatabase.Hex(0x536DFE);
@@ -562,7 +728,12 @@ namespace BallBlastMania.Core
                 vy = UnityEngine.Random.Range(0.45f, 1.65f);
             }
 
-            SpawnSingleBall(x, y, r, hp, vx, vy, col, armorHp, isGolden, false);
+            SpawnSingleBall(x, y, r, hp, vx, vy, col, armorHp, isGolden, false, 0f, -1, true,
+                isBombBall ? BallArchetype.SpikedBomb : (BallArchetype?)null);
+            if (isBombBall && _balls.Count > 0)
+            {
+                _balls[_balls.Count - 1].IsBombBall = true;
+            }
         }
 
         private void SpawnRainBall()
@@ -745,6 +916,7 @@ namespace BallBlastMania.Core
             UpdateComboAndPowerUp(dt);
             UpdateFiring(dt);
             UpdateSpawning(dt);
+            UpdateShieldGates(dt);
             UpdateBullets(dt);
             UpdateBalls(dt);
             CheckBulletBallCollisions();
@@ -998,7 +1170,8 @@ namespace BallBlastMania.Core
                 while (_spawnTimer >= mInt && _ballsSpawned < CurrentLevelConfig.BallCount) { _spawnTimer -= mInt; SpawnMeteorBall(); }
                 return;
             }
-            if (type == LevelType.Boss || type == LevelType.MiniBossDuo || type == LevelType.SnakeChain || type == LevelType.SplitFrenzy)
+            if (type == LevelType.Boss || type == LevelType.MiniBossDuo || type == LevelType.SnakeChain || type == LevelType.SplitFrenzy
+                || type == LevelType.FerrisWheel || type == LevelType.PendulumSwing || type == LevelType.PinataBonus)
                 return;
 
             if (_balls.Count >= CurrentDifficulty.MaxBallsOnScreen()) return;
@@ -1021,6 +1194,20 @@ namespace BallBlastMania.Core
             }
         }
 
+        private void UpdateShieldGates(float dt)
+        {
+            if (_shieldGates.Count == 0) return;
+            for (int i = 0; i < _shieldGates.Count; i++)
+            {
+                var g = _shieldGates[i];
+                g.Pos.x = g.CenterX + Mathf.Sin(_gameTime * g.MoveSpeed + g.Phase) * g.MoveAmp;
+                if (g.Transform != null)
+                {
+                    g.Transform.position = new Vector3(g.Pos.x, g.Pos.y, 0f);
+                }
+            }
+        }
+
         private void UpdateBullets(float dt)
         {
             for (int i = _bullets.Count - 1; i >= 0; i--)
@@ -1028,7 +1215,21 @@ namespace BallBlastMania.Core
                 var b = _bullets[i];
                 b.Pos += b.Vel * dt;
                 b.Transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
-                if (b.Pos.y > Arena3DEnvironment.TopY + 1.5f || Mathf.Abs(b.Pos.x) > Arena3DEnvironment.ArenaHalfWidth + 1.5f)
+
+                bool blockedByGate = false;
+                for (int gi = 0; gi < _shieldGates.Count; gi++)
+                {
+                    var g = _shieldGates[gi];
+                    if (Mathf.Abs(b.Pos.x - g.Pos.x) <= g.HalfWidth + BulletRadius &&
+                        Mathf.Abs(b.Pos.y - g.Pos.y) <= g.HalfHeight + BulletRadius)
+                    {
+                        blockedByGate = true;
+                        _vfx.SpawnHitSparks(new Vector3(b.Pos.x, b.Pos.y, 0f), CannonDatabase.Hex(0x38BDF8), false);
+                        break;
+                    }
+                }
+
+                if (blockedByGate || b.Pos.y > Arena3DEnvironment.TopY + 1.5f || Mathf.Abs(b.Pos.x) > Arena3DEnvironment.ArenaHalfWidth + 1.5f)
                 {
                     Destroy(b.Transform.gameObject);
                     _bullets.RemoveAt(i);
@@ -1091,11 +1292,75 @@ namespace BallBlastMania.Core
             }
             else if (type == LevelType.Pinball) gravMult = 0.18f;
 
+            if (_ferrisActive)
+            {
+                _ferrisCenter.x += _ferrisDirX * 1.15f * effDt;
+                if (_ferrisCenter.x > 1.65f) { _ferrisCenter.x = 1.65f; _ferrisDirX = -1f; }
+                else if (_ferrisCenter.x < -1.65f) { _ferrisCenter.x = -1.65f; _ferrisDirX = 1f; }
+                _ferrisCenter.y = Mathf.Max(4.8f, _ferrisCenter.y - 0.34f * effDt);
+            }
+
+            if (type == LevelType.PinataBonus && _balls.Count > 0)
+            {
+                _pinataTimer -= dt;
+                if (_pinataTimer <= 0f)
+                {
+                    // Bonus time ended cleanly -> burst remaining Pinata into Victory coins!
+                    for (int i = _balls.Count - 1; i >= 0; i--)
+                    {
+                        var pb = _balls[i];
+                        _vfx.SpawnBallShatter(new Vector3(pb.Pos.x, pb.Pos.y, 0f), pb.Radius, pb.Color, true);
+                        for (int c = 0; c < 6; c++) SpawnCoin(pb.Pos);
+                        if (pb.View != null) Destroy(pb.View.gameObject);
+                        _balls.RemoveAt(i);
+                    }
+                    return;
+                }
+            }
+
             var meteorsToExplode = new List<BallEntity>();
 
             foreach (var b in _balls)
             {
                 if (b.TetrisRow == -99) continue; // Boss Spawner stays anchored at top
+
+                if (b.IsPinata)
+                {
+                    b.Pos.x = Mathf.Sin(_gameTime * 1.35f) * 2.65f;
+                    b.Pos.y = 7.7f + Mathf.Sin(_gameTime * 2.7f) * 0.55f;
+                    b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                    continue;
+                }
+
+                if (_ferrisActive && b.IsOrbitCore)
+                {
+                    b.Pos = _ferrisCenter;
+                    b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                    continue;
+                }
+
+                if (_ferrisActive && b.IsOrbitSatellite)
+                {
+                    b.OrbitAngle += b.OrbitSpeed * effDt;
+                    b.Pos = new Vector2(
+                        _ferrisCenter.x + Mathf.Cos(b.OrbitAngle) * b.OrbitRadius,
+                        _ferrisCenter.y + Mathf.Sin(b.OrbitAngle) * b.OrbitRadius);
+                    b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                    continue;
+                }
+
+                if (b.IsPendulum)
+                {
+                    float px = b.PendulumCenterX + Mathf.Sin(_gameTime * b.PendulumFreq + b.PendulumPhase) * b.PendulumAmp;
+                    float limX = Arena3DEnvironment.ArenaHalfWidth - b.Radius;
+                    b.Pos.x = Mathf.Clamp(px, -limX, limX);
+                    if (b.Vel.y == 0f) b.Vel.y = -0.62f;
+                    b.Pos.y += b.Vel.y * effDt;
+                    if (b.Pos.y < 2.2f) b.Vel.y = 1.65f;
+                    else if (b.Pos.y > 10.6f) b.Vel.y = -0.72f;
+                    b.View.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                    continue;
+                }
 
                 b.Vel.y -= Gravity * gravMult * effDt;
                 if (b.Vel.y < -MaxFallSpeed) b.Vel.y = -MaxFallSpeed;
@@ -1231,6 +1496,15 @@ namespace BallBlastMania.Core
                     _vfx.SpawnHitSparks(new Vector3(bullet.Pos.x, bullet.Pos.y, 0f), ball.Color, bullet.IsCritical);
                     _audio.PlayHit(bullet.IsCritical);
 
+                    if (ball.IsPinata)
+                    {
+                        ball.PinataHitCounter++;
+                        if (ball.PinataHitCounter % 3 == 0)
+                        {
+                            SpawnCoin(ball.Pos);
+                        }
+                    }
+
                     if (bullet.IsCritical)
                     {
                         _arena.AddTrauma(0.14f);
@@ -1253,12 +1527,59 @@ namespace BallBlastMania.Core
                 }
             }
 
+            // Process Bomb Chain AOE explosions safely via queue (supports domino chain reactions!)
+            var bombQueue = new Queue<BallEntity>();
+            foreach (var rb in removedBalls)
+            {
+                if (rb.IsBombBall) bombQueue.Enqueue(rb);
+            }
+            while (bombQueue.Count > 0)
+            {
+                var bomb = bombQueue.Dequeue();
+                float blastR = 3.5f;
+                _vfx.SpawnShockwave(new Vector3(bomb.Pos.x, bomb.Pos.y, 0f), blastR, CannonDatabase.Hex(0xFF3838));
+                _vfx.SpawnFloatingText(new Vector3(bomb.Pos.x, bomb.Pos.y + 0.7f, 0f), "BOOM!", CannonDatabase.Hex(0xFF5722), 5.0f);
+                _arena.AddTrauma(0.55f);
+
+                for (int i = 0; i < _balls.Count; i++)
+                {
+                    var other = _balls[i];
+                    if (removedBalls.Contains(other)) continue;
+                    if (Vector2.Distance(bomb.Pos, other.Pos) <= blastR + other.Radius)
+                    {
+                        int splashDmg = Mathf.Max(8, Mathf.RoundToInt(other.MaxHp * 0.6f));
+                        other.Hp -= splashDmg;
+                        other.View.UpdateStats(other.Hp, other.ArmorHp);
+                        other.View.TriggerHitFlash();
+                        if (other.Hp <= 0)
+                        {
+                            removedBalls.Add(other);
+                            HandleBallDestroyed(other, newChildren);
+                            if (other.IsBombBall) bombQueue.Enqueue(other);
+                        }
+                    }
+                }
+            }
+
             bool snakeHeadBroken = false;
+            bool ferrisCoreBroken = false;
             foreach (var rb in removedBalls)
             {
                 if (rb.SnakeSlot == 0) snakeHeadBroken = true;
+                if (rb.IsOrbitCore) ferrisCoreBroken = true;
                 if (rb.View != null) Destroy(rb.View.gameObject);
                 _balls.Remove(rb);
+            }
+            if (ferrisCoreBroken && _ferrisActive)
+            {
+                _ferrisActive = false;
+                _arena.AddTrauma(0.42f);
+                _vfx.SpawnFloatingText(new Vector3(_ferrisCenter.x, _ferrisCenter.y + 0.6f, 0f), "CORE BROKEN!", CannonDatabase.Hex(0xFFD700), 5.0f);
+                foreach (var b in _balls)
+                {
+                    b.IsOrbitSatellite = false;
+                    b.Vel = new Vector2(UnityEngine.Random.Range(-2.6f, 2.6f), UnityEngine.Random.Range(1.8f, 4.4f));
+                }
             }
             if (snakeHeadBroken && _snakeActive)
             {
@@ -1318,8 +1639,14 @@ namespace BallBlastMania.Core
                 }
             }
 
-            // Coins on final shatter or boss
-            bool canSplit = ball.BlockWidth <= 0.01f && ball.Radius > _minSplitRadius * 1.45f;
+            // Coins on final shatter, boss, or Piñata jackpot
+            bool canSplit = !ball.IsPinata && !ball.IsBombBall && ball.BlockWidth <= 0.01f && ball.Radius > _minSplitRadius * 1.45f;
+            if (ball.IsPinata)
+            {
+                _vfx.SpawnFloatingText(new Vector3(ball.Pos.x, ball.Pos.y + 0.9f, 0f), "JACKPOT!", CannonDatabase.Hex(0xFFD700), 5.6f);
+                for (int c = 0; c < 10; c++) SpawnCoin(ball.Pos);
+                return;
+            }
             if (!canSplit || CurrentLevelConfig.IsBoss)
             {
                 int baseCoins = CurrentLevelConfig.IsBoss ? UnityEngine.Random.Range(8, 15) : UnityEngine.Random.Range(2, 6);

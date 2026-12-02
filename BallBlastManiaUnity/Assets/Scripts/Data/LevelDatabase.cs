@@ -160,6 +160,11 @@ namespace BallBlastMania.Data
             LevelType.Duel => "DUEL",
             LevelType.BossSpawner => "SPAWNER BOSS",
             LevelType.SnakeChain => "SNAKE CHAIN",
+            LevelType.FerrisWheel => "FERRIS WHEEL",
+            LevelType.BombChain => "BOMB CHAIN",
+            LevelType.PendulumSwing => "PENDULUM",
+            LevelType.ShieldGates => "SHIELD GATES",
+            LevelType.PinataBonus => "PIÑATA BONUS",
             _ => "ARCADE"
         };
 
@@ -167,54 +172,58 @@ namespace BallBlastMania.Data
         {
             switch (n)
             {
-                case 3: return LevelType.GoldenWave;
+                // Chapter 1 (1–10): Showcase every signature & new pattern early!
+                case 2: return LevelType.FerrisWheel;
+                case 3: return LevelType.PinataBonus;
                 case 4: return LevelType.SnakeChain;
-                case 6: return LevelType.Rain;
-                case 7: return LevelType.Pinball;
+                case 6: return LevelType.BombChain;
+                case 7: return LevelType.PendulumSwing;
                 case 8: return LevelType.TetrisDrop;
-                case 9: return LevelType.Armored;
+                case 9: return LevelType.ShieldGates;
                 case 10: return LevelType.MiniBossDuo;
-                case 11: return LevelType.SplitFrenzy;
-                case 12: return LevelType.SnakeChain;
-                case 13: return LevelType.MeteorShower;
-                case 14: return LevelType.GravityPulse;
-                case 16: return LevelType.MixedWave;
-                case 17: return LevelType.Zigzag;
-                case 18: return LevelType.SpeedRush;
-                case 19: return LevelType.Growing;
+
+                // Chapter 2 (11–20)
+                case 11: return LevelType.Rain;
+                case 12: return LevelType.FerrisWheel;
+                case 13: return LevelType.GoldenWave;
+                case 14: return LevelType.SnakeChain;
+                case 15: return LevelType.BossSpawner;
+                case 16: return LevelType.ShieldGates;
+                case 17: return LevelType.BombChain;
+                case 18: return LevelType.Pinball;
+                case 19: return LevelType.GravityPulse;
                 case 20: return LevelType.Titan;
+
+                // Chapter 3 (21–30)
                 case 21: return LevelType.Duel;
-                case 22: return LevelType.GoldenWave;
-                case 23: return LevelType.SnakeChain;
-                case 24: return LevelType.BouncyChaos;
-                case 26: return LevelType.Rain;
-                case 27: return LevelType.GravityPulse;
-                case 28: return LevelType.BossSpawner;
-                case 29: return LevelType.TetrisDrop;
+                case 22: return LevelType.PendulumSwing;
+                case 23: return LevelType.PinataBonus;
+                case 24: return LevelType.SnakeChain;
+                case 25: return LevelType.Boss;
+                case 26: return LevelType.TetrisDrop;
+                case 27: return LevelType.MeteorShower;
+                case 28: return LevelType.Armored;
+                case 29: return LevelType.SplitFrenzy;
+                case 30: return LevelType.BossSpawner;
+
                 default:
                     if (n >= 31)
                     {
-                        return ((n - 31) % 19) switch
+                        // Unlimited 10-Level Chapter Rhythm (Level 31 -> 1000+ -> Endless!)
+                        int chapter = (n - 1) / 10; // 3, 4, 5, ...
+                        int slot = (n - 1) % 10 + 1; // 1..10
+                        return slot switch
                         {
-                            0 => LevelType.MixedWave,
-                            1 => LevelType.SnakeChain,
-                            2 => LevelType.Rain,
-                            3 => LevelType.GoldenWave,
-                            4 => LevelType.Armored,
-                            5 => LevelType.SplitFrenzy,
-                            6 => LevelType.BouncyChaos,
-                            7 => LevelType.MiniBossDuo,
-                            8 => LevelType.Zigzag,
-                            9 => LevelType.SpeedRush,
-                            10 => LevelType.TetrisDrop,
-                            11 => LevelType.Growing,
-                            12 => LevelType.MeteorShower,
-                            13 => LevelType.GravityPulse,
-                            14 => LevelType.Pinball,
-                            15 => LevelType.Titan,
-                            16 => LevelType.Duel,
-                            17 => LevelType.BossSpawner,
-                            _ => LevelType.Normal
+                            1 => (chapter % 2 == 0) ? LevelType.MixedWave : LevelType.Normal,
+                            2 => (chapter % 3 == 0) ? LevelType.FerrisWheel : (chapter % 3 == 1 ? LevelType.SplitFrenzy : LevelType.Duel),
+                            3 => (chapter % 2 == 0) ? LevelType.PinataBonus : LevelType.GoldenWave,
+                            4 => (chapter % 2 == 0) ? LevelType.SnakeChain : LevelType.PendulumSwing,
+                            5 => (chapter % 2 == 0) ? LevelType.MiniBossDuo : LevelType.Boss,
+                            6 => (chapter % 2 == 0) ? LevelType.ShieldGates : LevelType.TetrisDrop,
+                            7 => (chapter % 3 == 0) ? LevelType.BombChain : (chapter % 3 == 1 ? LevelType.Rain : LevelType.MeteorShower),
+                            8 => (chapter % 3 == 0) ? LevelType.Pinball : (chapter % 3 == 1 ? LevelType.Armored : LevelType.GravityPulse),
+                            9 => (chapter % 3 == 0) ? LevelType.BouncyChaos : (chapter % 3 == 1 ? LevelType.SpeedRush : LevelType.Zigzag),
+                            _ => (chapter % 3 == 0) ? LevelType.Titan : (chapter % 3 == 1 ? LevelType.BossSpawner : LevelType.MiniBossDuo)
                         };
                     }
                     return null;
@@ -226,9 +235,9 @@ namespace BallBlastMania.Data
             int n = Mathf.Max(1, number);
 
             // Signature milestone boss encounters before generic 5-stage bosses
-            if (n == 10 || n == 15 || n == 20)
+            if (n == 10 || n == 15 || n == 20 || n == 30 || (n >= 31 && (n % 10 == 0 || n % 10 == 5)))
             {
-                // Handled cleanly by GetSpecialType (MiniBossDuo / BossSpawner / Titan)
+                // Handled cleanly by GetSpecialType (10-Level Chapter Rhythm)
             }
             else if (n % 5 == 0)
             {
@@ -272,8 +281,53 @@ namespace BallBlastMania.Data
                     LevelType.BouncyChaos => new LevelConfig { LevelNumber = n, BallCount = n <= 20 ? 5 : (n <= 30 ? 6 : Mathf.Min(9, 6 + (n - 30) / 4)), BaseHp = n <= 20 ? 7 + n * 2 : 10 + n * 3, BallSpeed = 50f + n * 2.6f, BallRadiusMin = 34f, BallRadiusMax = 60f, FormationType = FormationType.Random, LevelType = LevelType.BouncyChaos, SpeedMultiplier = 1f },
                     LevelType.Growing => new LevelConfig { LevelNumber = n, BallCount = n <= 25 ? 4 : (n <= 35 ? 5 : Mathf.Min(7, 5 + (n - 35) / 5)), BaseHp = n <= 25 ? 6 + n * 2 : 10 + n * 3, BallSpeed = 26f + n * 1.2f, BallRadiusMin = 28f, BallRadiusMax = 45f, FormationType = FormationType.Wave, LevelType = LevelType.Growing, SpeedMultiplier = 1f },
                     LevelType.Zigzag => new LevelConfig { LevelNumber = n, BallCount = n <= 15 ? 4 : (n <= 25 ? 5 : Mathf.Min(8, 5 + (n - 25) / 4)), BaseHp = n <= 15 ? 7 + n * 2 : (n <= 25 ? 9 + n * 3 : 11 + n * 4), BallSpeed = 35f + n * 2f, BallRadiusMin = 36f, BallRadiusMax = 64f, FormationType = FormationType.Snake, LevelType = LevelType.Zigzag, SpeedMultiplier = 1f },
-                    LevelType.BossSpawner => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 15 ? 75 + n * 6 : (n <= 25 ? 95 + n * 9 : 115 + n * 12), BallSpeed = 60f + n * 2.5f, BallRadiusMin = 50f, BallRadiusMax = 50f, FormationType = FormationType.Random, LevelType = LevelType.BossSpawner, IsBoss = true, SpeedMultiplier = 1f },
-                    LevelType.Duel => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 5 : (n <= 22 ? 6 : Mathf.Min(10, 6 + (n - 22) / 5)), BaseHp = n <= 12 ? 10 + n * 3 : (n <= 22 ? 15 + n * 4 : 20 + n * 5), BallSpeed = 30f + n * 1.5f, BallRadiusMin = 55f, BallRadiusMax = 85f, FormationType = FormationType.Random, LevelType = LevelType.Duel, SpeedMultiplier = 1f },
+                    LevelType.BossSpawner => new LevelConfig { LevelNumber = n, BallCount = 1, BaseHp = n <= 15 ? 75 + n * 6 : (n <= 25 ? 95 + n * 9 : 115 + n * 12), BallSpeed = Mathf.Min(110f, 60f + n * 1.2f), BallRadiusMin = 50f, BallRadiusMax = 50f, FormationType = FormationType.Random, LevelType = LevelType.BossSpawner, IsBoss = true, SpeedMultiplier = 1f },
+                    LevelType.Duel => new LevelConfig { LevelNumber = n, BallCount = n <= 12 ? 5 : (n <= 22 ? 6 : Mathf.Min(10, 6 + (n - 22) / 5)), BaseHp = n <= 12 ? 10 + n * 3 : (n <= 22 ? 15 + n * 4 : 20 + n * 5), BallSpeed = Mathf.Min(95f, 30f + n * 1.0f), BallRadiusMin = 55f, BallRadiusMax = 85f, FormationType = FormationType.Random, LevelType = LevelType.Duel, SpeedMultiplier = 1f },
+                    LevelType.FerrisWheel => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 10 ? 7 : Mathf.Min(10, 7 + n / 15), // 1 central core + 6..9 orbiting satellites
+                        BaseHp = n <= 5 ? 8 : (n <= 20 ? 10 + n : 14 + n * 2),
+                        BallSpeed = Mathf.Min(70f, 24f + n * 0.6f),
+                        BallRadiusMin = 36f, BallRadiusMax = 44f,
+                        FormationType = FormationType.Random, LevelType = LevelType.FerrisWheel, SpeedMultiplier = 1f
+                    },
+                    LevelType.BombChain => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 10 ? 7 : Mathf.Min(14, 7 + n / 6),
+                        BaseHp = n <= 10 ? 8 + n : 12 + n * 2,
+                        BallSpeed = Mathf.Min(80f, 28f + n * 0.8f),
+                        BallRadiusMin = 42f, BallRadiusMax = 66f,
+                        FormationType = FormationType.Wave, LevelType = LevelType.BombChain, SpeedMultiplier = 1f
+                    },
+                    LevelType.PendulumSwing => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 10 ? 4 : Mathf.Min(8, 4 + n / 12),
+                        BaseHp = n <= 10 ? 10 + n : 14 + n * 2,
+                        BallSpeed = Mathf.Min(75f, 26f + n * 0.7f),
+                        BallRadiusMin = 48f, BallRadiusMax = 68f,
+                        FormationType = FormationType.Line, LevelType = LevelType.PendulumSwing, SpeedMultiplier = 1f
+                    },
+                    LevelType.ShieldGates => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 12 ? 5 : Mathf.Min(10, 5 + n / 10),
+                        BaseHp = n <= 12 ? 8 + n : 12 + n * 2,
+                        BallSpeed = Mathf.Min(80f, 28f + n * 0.7f),
+                        BallRadiusMin = 44f, BallRadiusMax = 66f,
+                        FormationType = FormationType.Wave, LevelType = LevelType.ShieldGates, SpeedMultiplier = 1f
+                    },
+                    LevelType.PinataBonus => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = 1,
+                        BaseHp = n <= 5 ? 32 : (n <= 25 ? 40 + n * 3 : 60 + n * 4),
+                        BallSpeed = 24f,
+                        BallRadiusMin = 98f, BallRadiusMax = 98f,
+                        FormationType = FormationType.Random, LevelType = LevelType.PinataBonus, IsBoss = false, SpeedMultiplier = 1f
+                    },
                     _ => CreateNormalConfig(n, LevelType.Normal)
                 };
             }

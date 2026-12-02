@@ -181,6 +181,11 @@ namespace BallBlastMania.UI
                     LevelType.Zigzag => $"{cfg.BallCount} Weaving Zigzag Balls",
                     LevelType.BouncyChaos => $"{cfg.BallCount} Super-Bounce Spiked",
                     LevelType.Duel => $"{cfg.BallCount} Escalating 1v1 Duel",
+                    LevelType.FerrisWheel => $"{cfg.BallCount}-Ball Rotating Orbit Wheel",
+                    LevelType.BombChain => $"{cfg.BallCount} Chain-Explosion Bomb Balls",
+                    LevelType.PendulumSwing => $"{cfg.BallCount} Swinging Pendulum Balls",
+                    LevelType.ShieldGates => $"{cfg.BallCount} Balls + Moving Shield Gates",
+                    LevelType.PinataBonus => "Giant Coin Piñata Jackpot!",
                     _ => $"{cfg.BallCount} Balls ({cfg.FormationType})"
                 };
 
