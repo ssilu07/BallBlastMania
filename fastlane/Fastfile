@@ -51,4 +51,15 @@ platform :android do
     )
   end
 
+  desc "Upload prebuilt signed Unity 3D Release AAB directly to Google Play production"
+  lane :production_aab do
+    upload_to_play_store(
+      track: "production",
+      aab: "releases/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
 end

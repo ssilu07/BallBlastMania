@@ -1,0 +1,10 @@
+# ninja log v5
+90	5537	8179129364977916	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	aef126a18b0329db
+112	5557	8179129365028361	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	78353fa0fb9097a1
+202	5670	8179129366252741	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	2f4c347afda5b8d8
+69	5782	8179129367291408	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	30f267380236f078
+32	5915	8179129368728435	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	72e8edcc4a726b28
+136	6429	8179129374031248	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	6dd2ea393d234c5f
+161	6461	8179129374307953	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	e006ea930c37e19
+1	6607	8179129375850008	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	d1af689ba1abe792
+6608	6865	8179129378494003	C:/Users/Sumit Singh/AndroidStudioProjects/BallBlastMania/BallBlastManiaUnity/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/6i6wa631/obj/arm64-v8a/libgame.so	d0ddab653efe5a29

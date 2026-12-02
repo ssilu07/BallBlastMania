@@ -749,13 +749,7 @@ namespace BallBlastMania.UI
         {
             _soundToggleLabel.text = $"SOUND: {(SaveManager.SoundEnabled ? "ON" : "OFF")}";
             _vibToggleLabel.text = $"VIBRATION: {(SaveManager.VibrationEnabled ? "ON" : "OFF")}";
-            string worldName = SaveManager.SelectedTheme switch
-            {
-                GameThemeId.SunsetForge => "SOLAR INFERNO",
-                GameThemeId.NeonCyber => "CYBER VIOLET",
-                GameThemeId.RoyalGold => "BRIGHT MEADOW",
-                _ => "COSMIC ARCADE"
-            };
+            string worldName = Arena3DEnvironment.GetThemeDisplayName(SaveManager.SelectedTheme);
             _themeLabel.text = $"ARENA: {worldName}";
         }
 

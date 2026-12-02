@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -155,6 +156,63 @@ namespace BallBlastMania.Editor
             else
             {
                 Debug.Log($"[BallBlastSceneSetup] WebGL Build SUCCEEDED in {report.summary.totalTime.TotalSeconds:0.0}s -> {outDir}");
+            }
+        }
+
+        [MenuItem("BallBlastMania/Build Android Release AAB")]
+        public static void BuildAndroidAAB()
+        {
+            SetupMainScene();
+
+            // Production Play Store Identity & Versioning (matches com.royals.cannonballcrusher, bumping v1.5/6 -> v2.0/7)
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.royals.cannonballcrusher");
+            PlayerSettings.productName = "Ball Blast Mania 3D";
+            PlayerSettings.bundleVersion = "2.0";
+            PlayerSettings.Android.bundleVersionCode = 7;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+
+            // Signing config
+            string keystorePath = System.Environment.GetEnvironmentVariable("KEYSTORE_PATH") ?? "D:/java/Key/cannon_ball_crusher.jks";
+            string keystorePass = System.Environment.GetEnvironmentVariable("KEYSTORE_PASSWORD") ?? "8750257510";
+            string keyAlias = System.Environment.GetEnvironmentVariable("KEY_ALIAS") ?? "key0";
+            string keyPass = System.Environment.GetEnvironmentVariable("KEY_PASSWORD") ?? "8750257510";
+
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = keystorePath;
+            PlayerSettings.Android.keystorePass = keystorePass;
+            PlayerSettings.Android.keyaliasName = keyAlias;
+            PlayerSettings.Android.keyaliasPass = keyPass;
+
+            EditorUserBuildSettings.buildAppBundle = true;
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
+
+            string outDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "..", "releases"));
+            if (!System.IO.Directory.Exists(outDir))
+                System.IO.Directory.CreateDirectory(outDir);
+            string aabPath = System.IO.Path.Combine(outDir, "app-release.aab");
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/MainGame.unity" },
+                locationPathName = aabPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            {
+                Debug.LogError($"[BallBlastSceneSetup] Android AAB Build FAILED: {report.summary.result} ({report.summary.totalErrors} errors)");
+                EditorApplication.Exit(1);
+            }
+            else
+            {
+                var fi = new System.IO.FileInfo(aabPath);
+                Debug.Log($"[BallBlastSceneSetup] Android AAB Build SUCCEEDED in {report.summary.totalTime.TotalSeconds:0.0}s -> {aabPath} ({fi.Length / (1024f * 1024f):0.00} MB)");
             }
         }
     }
