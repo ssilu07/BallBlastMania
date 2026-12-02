@@ -145,4 +145,16 @@ namespace BallBlastMania.Data
         SunsetForge,
         RoyalGold
     }
+
+    public enum BallArchetype
+    {
+        PaintedStone,
+        ArmoredGranite,
+        GoldOre,
+        GemCrystal,
+        SpikedBomb,
+        FrostIce,
+        NeonGyro,
+        BossTitanV2
+    }
 }

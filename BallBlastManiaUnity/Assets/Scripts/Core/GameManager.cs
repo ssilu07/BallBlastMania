@@ -41,6 +41,7 @@ namespace BallBlastMania.Core
             public int ArmorHp;
             public bool IsGolden;
             public Color Color;
+            public BallArchetype Archetype;
             public Ball3DView View;
         }
 
@@ -623,11 +624,12 @@ namespace BallBlastMania.Core
         private void SpawnSingleBall(float x, float y, float radius, int hp, float vx, float vy, Color color,
             int armorHp, bool isGolden, bool isBoss, float blockWidth = 0f, int tetrisRow = -1, bool countTowardSpawned = true)
         {
+            var archetype = ResolveBallArchetype(isGolden, isBoss, armorHp, _nextBallId);
             var go = new GameObject($"Ball3D_{_nextBallId}");
             go.transform.SetParent(_entitiesRoot, false);
             go.transform.position = new Vector3(x, y, 0f);
             var view = go.AddComponent<Ball3DView>();
-            view.Initialize(radius, blockWidth, color, hp, armorHp, isGolden, isBoss);
+            view.Initialize(radius, blockWidth, color, hp, armorHp, isGolden, isBoss, archetype);
 
             _balls.Add(new BallEntity
             {
@@ -642,10 +644,45 @@ namespace BallBlastMania.Core
                 ArmorHp = armorHp,
                 IsGolden = isGolden,
                 Color = color,
+                Archetype = view.Archetype,
                 View = view
             });
 
             if (countTowardSpawned) _ballsSpawned++;
+        }
+
+        private BallArchetype ResolveBallArchetype(bool isGolden, bool isBoss, int armorHp, int seedIndex)
+        {
+            if (isBoss) return BallArchetype.BossTitanV2;
+            if (isGolden) return BallArchetype.GoldOre;
+            if (armorHp > 0) return BallArchetype.ArmoredGranite;
+
+            return CurrentLevelConfig.LevelType switch
+            {
+                LevelType.Armored => BallArchetype.ArmoredGranite,
+                LevelType.GoldenWave => (seedIndex % 2 == 0) ? BallArchetype.GoldOre : BallArchetype.GemCrystal,
+                LevelType.MeteorShower or LevelType.SpeedRush or LevelType.BouncyChaos =>
+                    (seedIndex % 3 == 0) ? BallArchetype.GemCrystal : BallArchetype.SpikedBomb,
+                LevelType.Rain or LevelType.SplitFrenzy =>
+                    (seedIndex % 2 == 0) ? BallArchetype.FrostIce : BallArchetype.GemCrystal,
+                LevelType.GravityPulse or LevelType.Pinball or LevelType.Duel =>
+                    (seedIndex % 2 == 0) ? BallArchetype.NeonGyro : BallArchetype.GemCrystal,
+                LevelType.MixedWave => (seedIndex % 5) switch
+                {
+                    0 => BallArchetype.GemCrystal,
+                    1 => BallArchetype.SpikedBomb,
+                    2 => BallArchetype.FrostIce,
+                    3 => BallArchetype.NeonGyro,
+                    _ => BallArchetype.PaintedStone
+                },
+                _ => (seedIndex % 4) switch
+                {
+                    0 => BallArchetype.GemCrystal,
+                    1 => BallArchetype.PaintedStone,
+                    2 => BallArchetype.FrostIce,
+                    _ => BallArchetype.NeonGyro
+                }
+            };
         }
 
         private void Update()
@@ -1173,7 +1210,8 @@ namespace BallBlastMania.Core
             OnScoreChanged?.Invoke(Score, mult);
 
             bool isBigBoss = CurrentLevelConfig.IsBoss && ball.Radius > 0.7f;
-            _vfx.SpawnBallShatter(new Vector3(ball.Pos.x, ball.Pos.y, 0f), ball.Radius, ball.Color, isBigBoss);
+            bool crystalShard = ball.Archetype == BallArchetype.GemCrystal || ball.Archetype == BallArchetype.FrostIce;
+            _vfx.SpawnBallShatter(new Vector3(ball.Pos.x, ball.Pos.y, 0f), ball.Radius, ball.Color, isBigBoss, crystalShard);
             _audio.PlayShatter(isBigBoss);
             _arena.AddTrauma(isBigBoss ? 0.78f : Mathf.Clamp(0.22f + ball.Radius * 0.30f, 0.22f, 0.55f));
             if (isBigBoss || ball.Radius > 0.52f)
@@ -1229,23 +1267,26 @@ namespace BallBlastMania.Core
                 Color c1 = ball.IsGolden ? CannonDatabase.Hex(0xFFD700) : (!childCanSplit ? CannonDatabase.Hex(0x2ED573) : BallPalette[UnityEngine.Random.Range(0, 6)]);
                 Color c2 = ball.IsGolden ? CannonDatabase.Hex(0xFFC107) : (!childCanSplit ? CannonDatabase.Hex(0x1ABC9C) : BallPalette[UnityEngine.Random.Range(3, 9)]);
 
-                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(-nr * 0.7f, 0.1f), new Vector2(-Mathf.Abs(ball.Vel.x) - UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c1, ball.IsGolden));
-                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(nr * 0.7f, 0.1f), new Vector2(Mathf.Abs(ball.Vel.x) + UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c2, ball.IsGolden));
+                BallArchetype childArch = ball.Archetype == BallArchetype.BossTitanV2
+                    ? BallArchetype.SpikedBomb
+                    : ball.Archetype;
+                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(-nr * 0.7f, 0.1f), new Vector2(-Mathf.Abs(ball.Vel.x) - UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c1, ball.IsGolden, childArch));
+                newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(nr * 0.7f, 0.1f), new Vector2(Mathf.Abs(ball.Vel.x) + UnityEngine.Random.Range(1.2f, 2.5f), UnityEngine.Random.Range(4.5f, 7.2f)), nr, nhp, c2, ball.IsGolden, childArch));
 
                 if (CurrentLevelConfig.LevelType == LevelType.SplitFrenzy && _balls.Count + newChildren.Count < 12)
                 {
-                    newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(0f, nr * 0.7f), new Vector2(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(6.5f, 9.0f)), nr, nhp, CannonDatabase.Hex(0xFF5722), ball.IsGolden));
+                    newChildren.Add(CreateSplitChild(ball.Pos + new Vector2(0f, nr * 0.7f), new Vector2(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(6.5f, 9.0f)), nr, nhp, CannonDatabase.Hex(0xFF5722), ball.IsGolden, BallArchetype.GemCrystal));
                 }
             }
         }
 
-        private BallEntity CreateSplitChild(Vector2 pos, Vector2 vel, float radius, int hp, Color color, bool isGolden)
+        private BallEntity CreateSplitChild(Vector2 pos, Vector2 vel, float radius, int hp, Color color, bool isGolden, BallArchetype archetype)
         {
             var go = new GameObject($"Ball3D_{_nextBallId}");
             go.transform.SetParent(_entitiesRoot, false);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
             var view = go.AddComponent<Ball3DView>();
-            view.Initialize(radius, 0f, color, hp, 0, isGolden, false);
+            view.Initialize(radius, 0f, color, hp, 0, isGolden, false, archetype);
             return new BallEntity
             {
                 Id = _nextBallId++,
@@ -1256,6 +1297,7 @@ namespace BallBlastMania.Core
                 MaxHp = hp,
                 IsGolden = isGolden,
                 Color = color,
+                Archetype = view.Archetype,
                 View = view
             };
         }

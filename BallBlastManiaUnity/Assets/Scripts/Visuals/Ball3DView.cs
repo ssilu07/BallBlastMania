@@ -1,26 +1,38 @@
+using System.Collections.Generic;
+using BallBlastMania.Data;
 using TMPro;
 using UnityEngine;
 
 namespace BallBlastMania.Visuals
 {
     /// <summary>
-    /// Sculpted 3D Stone Boulder Enemy View (matching our approved 3D Stone Balls Studio):
-    /// - Painted Stone Boulder (with procedural stone grain & carved cracks)
-    /// - Armored Granite Boulder (glowing cyan fissures + dual crossed forged-iron armor bands)
-    /// - Golden Ore Meteor (basalt rock studded with 6 gleaming 3D gold crystal nuggets)
-    /// - Lava Boss Titan (obsidian volcanic boulder with molten lava fissures + 3D gold crown!)
-    /// - Beveled 3D Stone Blocks (for Tetris Drop & Boss Spawner levels)
+    /// Sculpted 3D Enemy Ball & Block View supporting 8 distinct 3D archetypes:
+    /// - PaintedStone, ArmoredGranite, GoldOre, GemCrystal, SpikedBomb, FrostIce, NeonGyro, BossTitanV2
+    /// - Beveled 3D Stone Blocks (for TetrisDrop & BossSpawner)
+    /// - Progressive damage crack/core glow (100% -> 50% -> critical pulse < 25%)
+    /// - Crisp camera-facing HP badge with dark contrast backing & thick outline
     /// </summary>
     public class Ball3DView : MonoBehaviour
     {
         private Transform _meshTransform;
         private Material _material;
         private GameObject _armorRig;
+        private Transform _gyroRingA;
+        private Transform _gyroRingB;
         private Transform _bossCrown;
+        private Transform _hpBacking;
         private TextMeshPro _hpText;
         private TextMeshPro _armorText;
 
+        private BallArchetype _archetype;
         private Color _baseColor;
+        private Color _emissiveBaseColor;
+        private float _baseMetallic = 0.14f;
+        private float _baseSmoothness = 0.36f;
+        private float _baseEmissive = 0.10f;
+        private int _maxHp = 1;
+        private int _currentHp = 1;
+
         private bool _isGolden;
         private bool _isBoss;
         private bool _isBlock;
@@ -32,78 +44,166 @@ namespace BallBlastMania.Visuals
         private float _baseScaleY = 1f;
         private float _baseScaleZ = 1f;
 
-        public void Initialize(float radius, float blockWidth, Color color, int hp, int armorHp, bool isGolden, bool isBoss)
+        public BallArchetype Archetype => _archetype;
+
+        public void Initialize(float radius, float blockWidth, Color color, int hp, int armorHp, bool isGolden, bool isBoss, BallArchetype archetype = BallArchetype.PaintedStone)
         {
             _baseColor = color;
             _isGolden = isGolden;
             _isBoss = isBoss;
             _isBlock = blockWidth > 0.01f;
+            _maxHp = Mathf.Max(1, hp);
+            _currentHp = _maxHp;
 
-            var meshObj = new GameObject("StoneBodyMesh");
+            // Respect explicit special flags cleanly
+            if (isBoss && !_isBlock) _archetype = BallArchetype.BossTitanV2;
+            else if (isGolden) _archetype = BallArchetype.GoldOre;
+            else if (armorHp > 0 && archetype == BallArchetype.PaintedStone) _archetype = BallArchetype.ArmoredGranite;
+            else _archetype = archetype;
+
+            var meshObj = new GameObject("BallBodyMesh");
             meshObj.transform.SetParent(transform, false);
             _meshTransform = meshObj.transform;
 
             var mf = meshObj.AddComponent<MeshFilter>();
-            int variant = isBoss ? 3 : (isGolden ? 2 : (armorHp > 0 ? 1 : Random.Range(0, 4)));
-            mf.sharedMesh = _isBlock ? ProceduralMeshFactory.BeveledBlockMesh : ProceduralMeshFactory.GetStoneBoulder(variant);
+            mf.sharedMesh = ResolveMesh();
 
-            // Build authentic procedural stone texture per archetype
-            Color texBase, texDark, crackCol;
-            bool glowCracks = false;
-            float metallic = 0.12f;
-            float smoothness = 0.34f;
-            float emIntensity = 0.08f;
-
-            if (isBoss && !_isBlock)
-            {
-                texBase = new Color(0.20f, 0.16f, 0.26f);
-                texDark = new Color(0.07f, 0.05f, 0.10f);
-                crackCol = new Color(1.0f, 0.34f, 0.04f);
-                glowCracks = true;
-                metallic = 0.24f;
-                smoothness = 0.38f;
-                emIntensity = 0.45f;
-                _baseColor = new Color(1f, 0.42f, 0.16f);
-            }
-            else if (isGolden)
-            {
-                texBase = new Color(0.36f, 0.29f, 0.18f);
-                texDark = new Color(0.14f, 0.10f, 0.05f);
-                crackCol = new Color(1.0f, 0.84f, 0.0f);
-                glowCracks = true;
-                metallic = 0.42f;
-                smoothness = 0.52f;
-                emIntensity = 0.35f;
-            }
-            else if (armorHp > 0)
-            {
-                texBase = new Color(0.36f, 0.41f, 0.47f);
-                texDark = new Color(0.14f, 0.18f, 0.23f);
-                crackCol = new Color(0.22f, 0.78f, 1.0f);
-                glowCracks = true;
-                metallic = 0.32f;
-                smoothness = 0.36f;
-                emIntensity = 0.25f;
-            }
-            else
-            {
-                texBase = color;
-                texDark = Color.Lerp(color, new Color(0.08f, 0.08f, 0.12f), 0.58f);
-                crackCol = Color.Lerp(color, Color.white, 0.35f);
-            }
-
-            string texKey = $"StoneTex_{ColorUtility.ToHtmlStringRGB(texBase)}_{(glowCracks ? "G" : "N")}";
-            Texture2D stoneTex = ProceduralMeshFactory.GetStoneTexture(texKey, texBase, texDark, crackCol, glowCracks);
-
-            _material = MaterialLibrary.CreateLit(Color.white, metallic, smoothness, glowCracks ? crackCol : color, emIntensity);
-            if (_material.HasProperty("_BaseMap")) _material.SetTexture("_BaseMap", stoneTex);
-            if (_material.HasProperty("_MainTex")) _material.SetTexture("_MainTex", stoneTex);
+            ConfigureSurface(color, armorHp);
 
             var mr = meshObj.AddComponent<MeshRenderer>();
             mr.sharedMaterial = _material;
 
-            // Golden Ore Rock: embed 6 protruding 3D Gold Crystal Nuggets!
-            if (isGolden && !_isBlock)
+            if (!_isBlock)
+            {
+                BuildArchetypeDetails(radius, armorHp);
+            }
+
+            UpdateDimensions(radius, blockWidth);
+            BuildHpReadout(radius, hp, armorHp);
+
+            _spinAxis = _archetype == BallArchetype.BossTitanV2
+                ? Vector3.up
+                : new Vector3(Random.Range(-0.45f, 0.45f), Random.Range(0.45f, 1f), Random.Range(-0.45f, 0.45f)).normalized;
+            _spinSpeed = _isBlock ? 0f : (_archetype == BallArchetype.NeonGyro ? Random.Range(24f, 44f) : Random.Range(30f, 68f));
+        }
+
+        private Mesh ResolveMesh()
+        {
+            if (_isBlock) return ProceduralMeshFactory.BeveledBlockMesh;
+            return _archetype switch
+            {
+                BallArchetype.GemCrystal => ProceduralMeshFactory.CrystalGemMesh,
+                BallArchetype.NeonGyro => ProceduralMeshFactory.SmoothSphereMesh,
+                BallArchetype.BossTitanV2 => ProceduralMeshFactory.GetStoneBoulder(3),
+                BallArchetype.GoldOre => ProceduralMeshFactory.GetStoneBoulder(2),
+                BallArchetype.ArmoredGranite => ProceduralMeshFactory.GetStoneBoulder(1),
+                BallArchetype.FrostIce => ProceduralMeshFactory.GetStoneBoulder(0),
+                BallArchetype.SpikedBomb => ProceduralMeshFactory.GetStoneBoulder(1),
+                _ => ProceduralMeshFactory.GetStoneBoulder(Random.Range(0, 4))
+            };
+        }
+
+        private void ConfigureSurface(Color color, int armorHp)
+        {
+            Color texBase, texDark, crackCol;
+            bool glowCracks = false;
+            string pattern = "stone";
+
+            switch (_archetype)
+            {
+                case BallArchetype.BossTitanV2:
+                    texBase = new Color(0.16f, 0.11f, 0.22f);
+                    texDark = new Color(0.05f, 0.03f, 0.09f);
+                    crackCol = new Color(1.0f, 0.34f, 0.04f);
+                    glowCracks = true;
+                    _baseMetallic = 0.28f;
+                    _baseSmoothness = 0.42f;
+                    _baseEmissive = 0.48f;
+                    _baseColor = new Color(1f, 0.42f, 0.16f);
+                    break;
+                case BallArchetype.GoldOre:
+                    texBase = new Color(0.36f, 0.29f, 0.18f);
+                    texDark = new Color(0.14f, 0.10f, 0.05f);
+                    crackCol = new Color(1.0f, 0.84f, 0.0f);
+                    glowCracks = true;
+                    _baseMetallic = 0.44f;
+                    _baseSmoothness = 0.56f;
+                    _baseEmissive = 0.36f;
+                    break;
+                case BallArchetype.ArmoredGranite:
+                    texBase = new Color(0.36f, 0.41f, 0.47f);
+                    texDark = new Color(0.14f, 0.18f, 0.23f);
+                    crackCol = new Color(0.22f, 0.78f, 1.0f);
+                    glowCracks = true;
+                    _baseMetallic = 0.36f;
+                    _baseSmoothness = 0.40f;
+                    _baseEmissive = 0.28f;
+                    break;
+                case BallArchetype.GemCrystal:
+                    texBase = Color.Lerp(color, Color.white, 0.14f);
+                    texDark = Color.Lerp(color, new Color(0.10f, 0.04f, 0.18f), 0.62f);
+                    crackCol = Color.Lerp(color, new Color(1f, 0.92f, 0.55f), 0.55f);
+                    glowCracks = true;
+                    pattern = "crystal";
+                    _baseMetallic = 0.22f;
+                    _baseSmoothness = 0.92f;
+                    _baseEmissive = 0.36f;
+                    break;
+                case BallArchetype.SpikedBomb:
+                    texBase = new Color(0.16f, 0.19f, 0.24f);
+                    texDark = new Color(0.05f, 0.07f, 0.10f);
+                    crackCol = new Color(1.0f, 0.30f, 0.06f);
+                    glowCracks = true;
+                    _baseMetallic = 0.65f;
+                    _baseSmoothness = 0.46f;
+                    _baseEmissive = 0.38f;
+                    _baseColor = crackCol;
+                    break;
+                case BallArchetype.FrostIce:
+                    texBase = new Color(0.28f, 0.78f, 0.98f);
+                    texDark = new Color(0.06f, 0.28f, 0.48f);
+                    crackCol = new Color(0.84f, 0.96f, 1.0f);
+                    glowCracks = true;
+                    pattern = "frost";
+                    _baseMetallic = 0.10f;
+                    _baseSmoothness = 0.90f;
+                    _baseEmissive = 0.30f;
+                    _baseColor = new Color(0.32f, 0.85f, 1f);
+                    break;
+                case BallArchetype.NeonGyro:
+                    texBase = new Color(0.30f, 0.12f, 0.58f);
+                    texDark = new Color(0.11f, 0.09f, 0.28f);
+                    crackCol = new Color(0.0f, 0.94f, 1.0f);
+                    glowCracks = true;
+                    pattern = "crystal";
+                    _baseMetallic = 0.26f;
+                    _baseSmoothness = 0.88f;
+                    _baseEmissive = 0.44f;
+                    _baseColor = crackCol;
+                    break;
+                default:
+                    texBase = color;
+                    texDark = Color.Lerp(color, new Color(0.08f, 0.08f, 0.12f), 0.58f);
+                    crackCol = Color.Lerp(color, Color.white, 0.38f);
+                    glowCracks = false;
+                    _baseMetallic = 0.14f;
+                    _baseSmoothness = 0.38f;
+                    _baseEmissive = 0.10f;
+                    break;
+            }
+
+            _emissiveBaseColor = glowCracks ? crackCol : color;
+            string texKey = $"BallTex_{_archetype}_{ColorUtility.ToHtmlStringRGB(texBase)}_{(glowCracks ? "G" : "N")}";
+            Texture2D tex = ProceduralMeshFactory.GetStoneTexture(texKey, texBase, texDark, crackCol, glowCracks, pattern);
+
+            _material = MaterialLibrary.CreateLit(Color.white, _baseMetallic, _baseSmoothness, _emissiveBaseColor, _baseEmissive);
+            if (_material.HasProperty("_BaseMap")) _material.SetTexture("_BaseMap", tex);
+            if (_material.HasProperty("_MainTex")) _material.SetTexture("_MainTex", tex);
+        }
+
+        private void BuildArchetypeDetails(float radius, int armorHp)
+        {
+            if (_archetype == BallArchetype.GoldOre)
             {
                 var goldMat = MaterialLibrary.GetCachedLit("GoldOreNugget", new Color(1f, 0.84f, 0.08f), 0.94f, 0.88f, new Color(1f, 0.68f, 0f), 0.85f);
                 Vector3[] oreDirs =
@@ -113,110 +213,194 @@ namespace BallBlastMania.Visuals
                 };
                 foreach (var d in oreDirs)
                 {
-                    var nugget = new GameObject("GoldNugget");
-                    nugget.transform.SetParent(_meshTransform, false);
-                    nugget.transform.localPosition = d.normalized * 0.96f;
-                    nugget.transform.localRotation = Quaternion.LookRotation(d.normalized);
-                    nugget.transform.localScale = new Vector3(0.24f, 0.24f, 0.36f);
-                    nugget.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.OctahedronMesh;
-                    nugget.AddComponent<MeshRenderer>().sharedMaterial = goldMat;
+                    ProceduralMeshFactory.CreateMeshObject(
+                        "GoldNugget", ProceduralMeshFactory.OctahedronMesh, _meshTransform, goldMat,
+                        d.normalized * 0.96f, Quaternion.LookRotation(d.normalized).eulerAngles, new Vector3(0.24f, 0.24f, 0.36f));
                 }
             }
+            else if (_archetype == BallArchetype.GemCrystal)
+            {
+                var trimMat = MaterialLibrary.GetCachedLit("GemBevelTrim", new Color(1f, 0.88f, 0.35f), 0.92f, 0.86f, new Color(1f, 0.72f, 0.15f), 0.65f);
+                ProceduralMeshFactory.CreateMeshObject(
+                    "CrystalBelt", ProceduralMeshFactory.ThinBevelRingMesh, _meshTransform, trimMat,
+                    Vector3.zero, new Vector3(90f, 18f, 0f), Vector3.one * 0.99f);
+            }
+            else if (_archetype == BallArchetype.SpikedBomb)
+            {
+                var spikeMat = MaterialLibrary.GetCachedLit("BombSpikeIron", new Color(0.24f, 0.29f, 0.38f), 0.88f, 0.76f, new Color(1f, 0.24f, 0.08f), 0.55f);
+                var tipMat = MaterialLibrary.GetCachedLit("BombSpikeTip", new Color(1f, 0.42f, 0.14f), 0.2f, 0.9f, new Color(1f, 0.22f, 0.02f), 2.2f);
+                foreach (var d in FibDirections(14))
+                {
+                    if (d.z > 0.62f && Mathf.Abs(d.y) < 0.45f) continue; // keep number window crisp
+                    Quaternion rot = Quaternion.FromToRotation(Vector3.up, d);
+                    var sp = new GameObject("HazardSpike");
+                    sp.transform.SetParent(_meshTransform, false);
+                    sp.transform.localPosition = d * 0.93f;
+                    sp.transform.localRotation = rot;
+                    sp.transform.localScale = new Vector3(0.85f, 0.44f, 0.85f);
+                    sp.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.HazardSpikeMesh;
+                    sp.AddComponent<MeshRenderer>().sharedMaterial = spikeMat;
 
-            // Armored Granite: dual crossed forged-iron armor bands
-            if (armorHp > 0 && !_isBlock)
+                    ProceduralMeshFactory.CreateMeshObject(
+                        "SpikeGlowTip", ProceduralMeshFactory.OctahedronMesh, _meshTransform, tipMat,
+                        d * 1.32f, Vector3.zero, Vector3.one * 0.06f);
+                }
+            }
+            else if (_archetype == BallArchetype.FrostIce)
+            {
+                var shardMat = MaterialLibrary.GetCachedLit("FrostIceShard", new Color(0.68f, 0.95f, 1f), 0.12f, 0.95f, new Color(0.12f, 0.82f, 1f), 0.65f);
+                int idx = 0;
+                foreach (var d in FibDirections(12))
+                {
+                    idx++;
+                    if (d.z > 0.62f && Mathf.Abs(d.y) < 0.45f) continue;
+                    float h = 0.34f + (idx % 3) * 0.10f;
+                    Quaternion rot = Quaternion.FromToRotation(Vector3.up, d);
+                    var prism = new GameObject("IceShard");
+                    prism.transform.SetParent(_meshTransform, false);
+                    prism.transform.localPosition = d * (0.94f + h * 0.36f);
+                    prism.transform.localRotation = rot;
+                    prism.transform.localScale = new Vector3(0.28f, h, 0.28f);
+                    prism.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.ConeMesh;
+                    prism.AddComponent<MeshRenderer>().sharedMaterial = shardMat;
+                }
+            }
+            else if (_archetype == BallArchetype.NeonGyro)
+            {
+                var ringCyan = MaterialLibrary.GetCachedLit("GyroRingCyan", new Color(0.28f, 0.42f, 0.56f), 0.92f, 0.85f, new Color(0f, 0.92f, 1f), 1.0f);
+                var ringMagenta = MaterialLibrary.GetCachedLit("GyroRingMag", new Color(0.36f, 0.30f, 0.54f), 0.92f, 0.85f, new Color(0.92f, 0.42f, 1f), 1.0f);
+
+                _gyroRingA = new GameObject("GyroRingA").transform;
+                _gyroRingA.SetParent(transform, false);
+                _gyroRingA.localRotation = Quaternion.Euler(28f, 0f, 0f);
+                ProceduralMeshFactory.CreateMeshObject("RingA", ProceduralMeshFactory.ThinBevelRingMesh, _gyroRingA, ringCyan, Vector3.zero, Vector3.zero, Vector3.one);
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i * 90f * Mathf.Deg2Rad;
+                    ProceduralMeshFactory.CreateMeshObject("NodeA", ProceduralMeshFactory.OctahedronMesh, _gyroRingA, ringCyan,
+                        new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f), Vector3.zero, Vector3.one * 0.12f);
+                }
+
+                _gyroRingB = new GameObject("GyroRingB").transform;
+                _gyroRingB.SetParent(transform, false);
+                _gyroRingB.localRotation = Quaternion.Euler(-22f, 42f, 0f);
+                ProceduralMeshFactory.CreateMeshObject("RingB", ProceduralMeshFactory.ThinBevelRingMesh, _gyroRingB, ringMagenta, Vector3.zero, Vector3.zero, Vector3.one);
+            }
+
+            if (armorHp > 0 && _archetype != BallArchetype.BossTitanV2)
             {
                 _armorRig = new GameObject("ArmorBands");
                 _armorRig.transform.SetParent(transform, false);
                 var ironMat = MaterialLibrary.GetCachedLit("ForgedIronBand", new Color(0.62f, 0.70f, 0.78f), 0.90f, 0.78f, new Color(0.22f, 0.72f, 1f), 0.35f);
 
-                var band1 = new GameObject("IronBand1");
-                band1.transform.SetParent(_armorRig.transform, false);
-                band1.transform.localRotation = Quaternion.Euler(72f, 0f, 0f);
-                band1.transform.localScale = Vector3.one * (radius * 1.07f);
-                band1.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.TorusMesh;
-                band1.AddComponent<MeshRenderer>().sharedMaterial = ironMat;
-
-                var band2 = new GameObject("IronBand2");
-                band2.transform.SetParent(_armorRig.transform, false);
-                band2.transform.localRotation = Quaternion.Euler(26f, 82f, 0f);
-                band2.transform.localScale = Vector3.one * (radius * 1.09f);
-                band2.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.TorusMesh;
-                band2.AddComponent<MeshRenderer>().sharedMaterial = ironMat;
+                ProceduralMeshFactory.CreateMeshObject("IronBand1", ProceduralMeshFactory.TorusMesh, _armorRig.transform, ironMat,
+                    Vector3.zero, new Vector3(72f, 0f, 0f), Vector3.one * (radius * 1.07f));
+                ProceduralMeshFactory.CreateMeshObject("IronBand2", ProceduralMeshFactory.TorusMesh, _armorRig.transform, ironMat,
+                    Vector3.zero, new Vector3(26f, 82f, 0f), Vector3.one * (radius * 1.09f));
             }
 
-            // Lava Boss Stone: Forged 3D Gold Crown + Fiery Angry Eyes (like Titan Boss!)
-            if (isBoss && !_isBlock)
+            if (_archetype == BallArchetype.BossTitanV2)
             {
+                // Beveled dark-steel corner armor plates matching Titan Boss V2 studio
+                var plateMat = MaterialLibrary.GetCachedLit("TitanArmorPlate", new Color(0.24f, 0.30f, 0.40f), 0.90f, 0.76f, new Color(0.08f, 0.12f, 0.22f), 0.2f);
+                Vector3[] plateDirs =
+                {
+                    new(0.75f, 0.55f, 0.25f), new(-0.75f, 0.55f, 0.25f),
+                    new(0.75f, -0.55f, 0.25f), new(-0.75f, -0.55f, 0.25f)
+                };
+                foreach (var pd in plateDirs)
+                {
+                    Vector3 d = pd.normalized;
+                    ProceduralMeshFactory.CreateMeshObject(
+                        "TitanArmorPlate", ProceduralMeshFactory.CubeMesh, _meshTransform, plateMat,
+                        d * 0.96f, Quaternion.LookRotation(d).eulerAngles, new Vector3(0.42f, 0.30f, 0.11f));
+                }
+
+                // Fierce glowing angular eyes + heavy brow
                 var eyeMat = MaterialLibrary.GetCachedLit("BossAngryEye", new Color(1f, 0.90f, 0.15f), 0.1f, 0.95f, new Color(1f, 0.72f, 0.05f), 4.0f);
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    var eye = ProceduralMeshFactory.CreateMeshObject(
+                    ProceduralMeshFactory.CreateMeshObject(
                         side < 0 ? "BossEyeL" : "BossEyeR",
-                        ProceduralMeshFactory.CubeMesh,
-                        transform,
-                        eyeMat,
-                        new Vector3(side * radius * 0.30f, -radius * 0.22f, -radius * 0.94f),
+                        ProceduralMeshFactory.CubeMesh, transform, eyeMat,
+                        new Vector3(side * radius * 0.30f, -radius * 0.20f, -radius * 0.94f),
                         new Vector3(0f, 0f, side * 16f),
                         new Vector3(radius * 0.30f, radius * 0.13f, radius * 0.08f));
                 }
 
+                // 6-Spike Forged Gold Crown
                 _bossCrown = new GameObject("BossGoldCrown").transform;
                 _bossCrown.SetParent(transform, false);
                 _bossCrown.localPosition = new Vector3(0f, radius * 0.98f, 0f);
 
                 var crownMat = MaterialLibrary.GetCachedLit("BossGoldCrown", new Color(0.98f, 0.72f, 0.08f), 0.92f, 0.86f, new Color(1f, 0.65f, 0f), 0.65f);
-                var baseRing = new GameObject("CrownRing");
-                baseRing.transform.SetParent(_bossCrown, false);
-                baseRing.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                baseRing.transform.localScale = Vector3.one * (radius * 0.46f);
-                baseRing.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.TorusMesh;
-                baseRing.AddComponent<MeshRenderer>().sharedMaterial = crownMat;
+                ProceduralMeshFactory.CreateMeshObject("CrownRing", ProceduralMeshFactory.TorusMesh, _bossCrown, crownMat,
+                    Vector3.zero, new Vector3(90f, 0f, 0f), Vector3.one * (radius * 0.46f));
 
                 for (int i = 0; i < 6; i++)
                 {
                     float a = i * 60f * Mathf.Deg2Rad;
-                    var spike = new GameObject($"CrownSpike_{i}");
-                    spike.transform.SetParent(_bossCrown, false);
-                    spike.transform.localPosition = new Vector3(Mathf.Cos(a) * radius * 0.42f, radius * 0.22f, Mathf.Sin(a) * radius * 0.42f);
-                    spike.transform.localScale = new Vector3(radius * 0.24f, radius * 0.36f, radius * 0.24f);
-                    spike.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshFactory.ConeMesh;
-                    spike.AddComponent<MeshRenderer>().sharedMaterial = crownMat;
+                    ProceduralMeshFactory.CreateMeshObject($"CrownSpike_{i}", ProceduralMeshFactory.ConeMesh, _bossCrown, crownMat,
+                        new Vector3(Mathf.Cos(a) * radius * 0.42f, radius * 0.22f, Mathf.Sin(a) * radius * 0.42f),
+                        Vector3.zero, new Vector3(radius * 0.24f, radius * 0.36f, radius * 0.24f));
                 }
             }
+        }
 
-            UpdateDimensions(radius, blockWidth);
+        private void BuildHpReadout(float radius, int hp, int armorHp)
+        {
+            float zText = -(_isBlock ? 0.66f : radius + 0.22f);
 
-            // Crisp camera-facing 3D HP readout
+            // Subtle dark contrast disc behind HP number so bright crystals & magma never wash out readability
+            var backingMat = MaterialLibrary.GetCachedLit("HpBadgeBacking", new Color(0.04f, 0.06f, 0.14f), 0.1f, 0.2f);
+            float bs = Mathf.Clamp(radius * 1.25f, 0.85f, 2.4f);
+            var backingGo = ProceduralMeshFactory.CreateMeshObject(
+                "HPBacking", ProceduralMeshFactory.CoinMesh, transform, backingMat,
+                new Vector3(0f, 0f, zText + 0.03f), Vector3.zero, new Vector3(bs * 1.42f, bs, 0.45f));
+            _hpBacking = backingGo.transform;
+
             var textObj = new GameObject("HPText");
             textObj.transform.SetParent(transform, false);
-            textObj.transform.localPosition = new Vector3(0f, 0f, -(_isBlock ? 0.65f : radius + 0.16f));
+            textObj.transform.localPosition = new Vector3(0f, 0f, zText);
             _hpText = textObj.AddComponent<TextMeshPro>();
             _hpText.alignment = TextAlignmentOptions.Center;
             _hpText.fontStyle = FontStyles.Bold;
             _hpText.color = Color.white;
-            _hpText.outlineWidth = 0.28f;
-            _hpText.outlineColor = new Color32(10, 14, 24, 245);
+            _hpText.outlineWidth = 0.34f;
+            _hpText.outlineColor = new Color32(6, 10, 20, 255);
             _hpText.text = hp.ToString();
             _hpText.fontSize = Mathf.Clamp(radius * 7.4f, 2.8f, 7.8f);
-            _hpText.sortingOrder = 12;
+            _hpText.sortingOrder = 14;
 
             if (armorHp > 0)
             {
                 var aObj = new GameObject("ArmorText");
                 aObj.transform.SetParent(transform, false);
-                aObj.transform.localPosition = new Vector3(0f, radius * 0.50f, -(radius + 0.18f));
+                aObj.transform.localPosition = new Vector3(0f, radius * 0.50f, zText - 0.02f);
                 _armorText = aObj.AddComponent<TextMeshPro>();
                 _armorText.alignment = TextAlignmentOptions.Center;
                 _armorText.fontStyle = FontStyles.Bold;
                 _armorText.color = new Color(0.55f, 0.90f, 1f);
+                _armorText.outlineWidth = 0.28f;
+                _armorText.outlineColor = new Color32(6, 10, 20, 255);
                 _armorText.fontSize = Mathf.Clamp(radius * 3.8f, 1.9f, 3.8f);
                 _armorText.text = $"[{armorHp}]";
-                _armorText.sortingOrder = 13;
+                _armorText.sortingOrder = 15;
             }
+        }
 
-            _spinAxis = new Vector3(Random.Range(-0.45f, 0.45f), Random.Range(0.45f, 1f), Random.Range(-0.45f, 0.45f)).normalized;
-            _spinSpeed = _isBlock ? 0f : Random.Range(28f, 68f);
+        private static List<Vector3> FibDirections(int count)
+        {
+            var dirs = new List<Vector3>(count);
+            float phi = Mathf.PI * (3f - Mathf.Sqrt(5f));
+            for (int i = 0; i < count; i++)
+            {
+                float y = 1f - ((float)i / Mathf.Max(1, count - 1)) * 2f;
+                float r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                float theta = phi * i;
+                dirs.Add(new Vector3(Mathf.Cos(theta) * r, y, Mathf.Sin(theta) * r).normalized);
+            }
+            return dirs;
         }
 
         public void UpdateDimensions(float radius, float blockWidth)
@@ -236,9 +420,19 @@ namespace BallBlastMania.Visuals
             if (_meshTransform != null)
                 _meshTransform.localScale = new Vector3(_baseScaleX, _baseScaleY, _baseScaleZ);
 
+            if (_gyroRingA != null) _gyroRingA.localScale = Vector3.one * (radius * 1.26f);
+            if (_gyroRingB != null) _gyroRingB.localScale = Vector3.one * (radius * 1.40f);
+
+            float zText = -(_isBlock ? 0.60f : radius + 0.22f);
+            if (_hpBacking != null)
+            {
+                float bs = Mathf.Clamp(radius * 1.25f, 0.85f, 2.4f);
+                _hpBacking.localPosition = new Vector3(0f, 0f, zText + 0.03f);
+                _hpBacking.localScale = new Vector3(bs * 1.42f, bs, 0.45f);
+            }
             if (_hpText != null)
             {
-                _hpText.transform.localPosition = new Vector3(0f, 0f, -(_isBlock ? 0.56f : radius + 0.16f));
+                _hpText.transform.localPosition = new Vector3(0f, 0f, zText);
                 _hpText.fontSize = Mathf.Clamp(radius * 7.4f, 2.8f, 7.8f);
             }
             if (_bossCrown != null)
@@ -247,7 +441,8 @@ namespace BallBlastMania.Visuals
 
         public void UpdateStats(int hp, int armorHp)
         {
-            if (_hpText != null) _hpText.text = Mathf.Max(0, hp).ToString();
+            _currentHp = Mathf.Max(0, hp);
+            if (_hpText != null) _hpText.text = _currentHp.ToString();
             if (_armorText != null)
             {
                 if (armorHp > 0) _armorText.text = $"[{armorHp}]";
@@ -255,6 +450,19 @@ namespace BallBlastMania.Visuals
             }
             if (_armorRig != null && armorHp <= 0)
                 _armorRig.SetActive(false);
+
+            ApplyDamageGlow();
+        }
+
+        private void ApplyDamageGlow(float extraPulse = 0f)
+        {
+            if (_material == null) return;
+            float dmg = 1f - Mathf.Clamp01((float)_currentHp / _maxHp);
+            // Progressive crack glow: 1.0x at full HP -> 2.3x at 50% -> 3.6x near shatter
+            float dmgMult = 1f + dmg * 2.6f + extraPulse;
+            Color emCol = Color.Lerp(_emissiveBaseColor, Color.white, _hitFlash);
+            float targetEm = Mathf.Lerp(_baseEmissive * dmgMult, 3.0f, _hitFlash);
+            MaterialLibrary.ApplyProps(_material, Color.white, _baseMetallic, _baseSmoothness, emCol, targetEm);
         }
 
         public void TriggerHitFlash()
@@ -278,6 +486,12 @@ namespace BallBlastMania.Visuals
             if (_armorRig != null && _armorRig.activeSelf)
                 _armorRig.transform.Rotate(new Vector3(32f, 65f, 24f) * dt, Space.Self);
 
+            if (_gyroRingA != null)
+                _gyroRingA.Rotate(new Vector3(18f, 25f, 82f) * dt, Space.Self);
+
+            if (_gyroRingB != null)
+                _gyroRingB.Rotate(new Vector3(-22f, -95f, 15f) * dt, Space.Self);
+
             if (_bossCrown != null)
                 _bossCrown.Rotate(Vector3.up, 40f * dt, Space.Self);
 
@@ -293,12 +507,13 @@ namespace BallBlastMania.Visuals
                 _meshTransform.localScale = new Vector3(_baseScaleX, _baseScaleY, _baseScaleZ);
             }
 
-            if (_hitFlash > 0f && _material != null)
+            float hpRatio = (float)_currentHp / _maxHp;
+            bool criticalPulse = hpRatio > 0f && hpRatio <= 0.25f;
+            if (_hitFlash > 0f || criticalPulse)
             {
                 _hitFlash = Mathf.Max(0f, _hitFlash - dt * 7f);
-                Color emCol = Color.Lerp(_baseColor, Color.white, _hitFlash);
-                float emInt = Mathf.Lerp(_isBoss ? 0.45f : (_isGolden ? 0.35f : 0.08f), 2.8f, _hitFlash);
-                MaterialLibrary.ApplyProps(_material, Color.white, _isGolden ? 0.42f : 0.14f, 0.36f, emCol, emInt);
+                float pulse = criticalPulse ? (0.4f + 0.4f * Mathf.Sin(Time.time * 14f)) : 0f;
+                ApplyDamageGlow(pulse);
             }
         }
 

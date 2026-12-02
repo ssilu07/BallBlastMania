@@ -14,14 +14,17 @@ namespace BallBlastMania.Visuals
     public static class ProceduralMeshFactory
     {
         private static Mesh _facetedSphere;
+        private static Mesh _crystalGemMesh;
         private static Mesh[] _stoneBoulders;
         private static Mesh _latheBarrel;
         private static Mesh _shardMesh;
         private static Mesh _torusMesh;
+        private static Mesh _thinRingMesh;
         private static Mesh _coinMesh;
         private static Mesh _beveledBlockMesh;
         private static Mesh _octahedronMesh;
         private static Mesh _coneMesh;
+        private static Mesh _hazardSpikeMesh;
         private static Mesh _cubeMesh;
         private static Mesh _quadMesh;
         private static Mesh _cylinderMesh;
@@ -31,13 +34,16 @@ namespace BallBlastMania.Visuals
         private static readonly Dictionary<string, Texture2D> StoneTexCache = new();
 
         public static Mesh FacetedSphere => _facetedSphere ??= CreateIcosphere(subdivisions: 2, flatShaded: true);
+        public static Mesh CrystalGemMesh => _crystalGemMesh ??= CreateIcosphere(subdivisions: 1, flatShaded: true);
         public static Mesh LatheCannonBarrel => _latheBarrel ??= CreateLatheCannonBarrel();
         public static Mesh ShardMesh => _shardMesh ??= CreateRockChunkShard();
         public static Mesh TorusMesh => _torusMesh ??= CreateTorus(1.0f, 0.085f, 32, 14);
+        public static Mesh ThinBevelRingMesh => _thinRingMesh ??= CreateTorus(1.0f, 0.048f, 24, 10);
         public static Mesh CoinMesh => _coinMesh ??= CreateCylinderMesh(0.24f, 0.07f, 18);
         public static Mesh BeveledBlockMesh => _beveledBlockMesh ??= CreateBeveledCube();
         public static Mesh OctahedronMesh => _octahedronMesh ??= CreateIcosphere(subdivisions: 0, flatShaded: true);
         public static Mesh ConeMesh => _coneMesh ??= CreateCone(0.5f, 1.0f, 12);
+        public static Mesh HazardSpikeMesh => _hazardSpikeMesh ??= CreateHazardSpike();
         public static Mesh CubeMesh => _cubeMesh ??= CreateUnitCube();
         public static Mesh QuadMesh => _quadMesh ??= CreateUnitQuad();
         public static Mesh CylinderMesh => _cylinderMesh ??= CreateUnitCylinder(20);
@@ -81,7 +87,7 @@ namespace BallBlastMania.Visuals
             return _stoneBoulders[Mathf.Abs(variant) % _stoneBoulders.Length];
         }
 
-        public static Texture2D GetStoneTexture(string key, Color baseColor, Color darkColor, Color crackColor, bool glowingCracks)
+        public static Texture2D GetStoneTexture(string key, Color baseColor, Color darkColor, Color crackColor, bool glowingCracks, string pattern = "stone")
         {
             if (StoneTexCache.TryGetValue(key, out var cached) && cached != null) return cached;
 
@@ -89,37 +95,67 @@ namespace BallBlastMania.Visuals
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
             var pixels = new Color[size * size];
 
-            // Deterministic pseudo-random per key
             var rng = new System.Random(key.GetHashCode());
 
-            // Base fill + mineral grain
-            for (int i = 0; i < pixels.Length; i++)
+            if (pattern == "crystal")
             {
-                float n = (float)rng.NextDouble();
-                Color c = Color.Lerp(darkColor, baseColor, 0.58f + n * 0.42f);
-                if (n > 0.92f) c = Color.Lerp(c, Color.white, 0.14f);
-                pixels[i] = c;
-            }
-
-            // Mottled rock mineral patches
-            for (int p = 0; p < 140; p++)
-            {
-                int cx = rng.Next(size);
-                int cy = rng.Next(size);
-                int rad = rng.Next(5, 18);
-                bool isDark = rng.NextDouble() > 0.42;
-                Color patchCol = isDark ? darkColor : Color.Lerp(baseColor, Color.white, 0.18f);
-                float alpha = isDark ? 0.24f : 0.15f;
-
-                for (int dy = -rad; dy <= rad; dy++)
+                // Luminous crystalline gradient with sharp diagonal facets
+                for (int y = 0; y < size; y++)
                 {
-                    int py = (cy + dy + size) % size;
-                    for (int dx = -rad; dx <= rad; dx++)
+                    for (int x = 0; x < size; x++)
                     {
-                        if (dx * dx + dy * dy > rad * rad) continue;
-                        int px = (cx + dx + size) % size;
-                        int idx = py * size + px;
-                        pixels[idx] = Color.Lerp(pixels[idx], patchCol, alpha);
+                        float f = Mathf.Abs(Mathf.Sin(x * 0.055f + y * 0.042f) * Mathf.Cos(y * 0.06f - x * 0.03f));
+                        Color c = Color.Lerp(darkColor, baseColor, 0.45f + f * 0.55f);
+                        if (f > 0.72f) c = Color.Lerp(c, Color.white, 0.22f);
+                        pixels[y * size + x] = c;
+                    }
+                }
+            }
+            else if (pattern == "frost")
+            {
+                // Glacial ice striations & frosty pale patches
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float streak = 0.5f + 0.5f * Mathf.Sin(x * 0.07f + Mathf.Sin(y * 0.09f) * 2.2f);
+                        Color c = Color.Lerp(darkColor, baseColor, 0.48f + streak * 0.52f);
+                        if (streak > 0.85f) c = Color.Lerp(c, Color.white, 0.28f);
+                        pixels[y * size + x] = c;
+                    }
+                }
+            }
+            else
+            {
+                // Base fill + mineral grain
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    float n = (float)rng.NextDouble();
+                    Color c = Color.Lerp(darkColor, baseColor, 0.58f + n * 0.42f);
+                    if (n > 0.92f) c = Color.Lerp(c, Color.white, 0.14f);
+                    pixels[i] = c;
+                }
+
+                // Mottled rock mineral patches
+                for (int p = 0; p < 140; p++)
+                {
+                    int cx = rng.Next(size);
+                    int cy = rng.Next(size);
+                    int rad = rng.Next(5, 18);
+                    bool isDark = rng.NextDouble() > 0.42;
+                    Color patchCol = isDark ? darkColor : Color.Lerp(baseColor, Color.white, 0.18f);
+                    float alpha = isDark ? 0.24f : 0.15f;
+
+                    for (int dy = -rad; dy <= rad; dy++)
+                    {
+                        int py = (cy + dy + size) % size;
+                        for (int dx = -rad; dx <= rad; dx++)
+                        {
+                            if (dx * dx + dy * dy > rad * rad) continue;
+                            int px = (cx + dx + size) % size;
+                            int idx = py * size + px;
+                            pixels[idx] = Color.Lerp(pixels[idx], patchCol, alpha);
+                        }
                     }
                 }
             }
@@ -319,6 +355,39 @@ namespace BallBlastMania.Visuals
                 tris.AddRange(new[] { 0, nxt, cur, 1, cur, nxt });
             }
             return BuildMesh("CrownSpike", verts, tris, true);
+        }
+
+        private static Mesh CreateHazardSpike()
+        {
+            // Turned flared collar spike (base radius 0.22 -> tapered tip y=1.0)
+            Vector2[] profile =
+            {
+                new(0.24f, 0.00f), new(0.22f, 0.16f), new(0.13f, 0.36f),
+                new(0.05f, 0.78f), new(0.001f, 1.00f)
+            };
+            const int segs = 12;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int s = 0; s <= segs; s++)
+            {
+                float a = (float)s / segs * Mathf.PI * 2f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                for (int p = 0; p < profile.Length; p++)
+                    verts.Add(new Vector3(profile[p].x * ca, profile[p].y, profile[p].x * sa));
+            }
+            int stride = profile.Length;
+            for (int s = 0; s < segs; s++)
+            {
+                for (int p = 0; p < stride - 1; p++)
+                {
+                    int a = s * stride + p;
+                    int b = (s + 1) * stride + p;
+                    int c = (s + 1) * stride + (p + 1);
+                    int d = s * stride + (p + 1);
+                    tris.AddRange(new[] { a, d, b, b, d, c });
+                }
+            }
+            return BuildMesh("HazardSpike", verts, tris, flatShaded: false);
         }
 
         private static Mesh CreateTorus(float majorR, float minorR, int radialSegs, int tubeSegs)

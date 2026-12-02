@@ -51,7 +51,7 @@ namespace BallBlastMania.Visuals
             _vfxRoot.SetParent(transform, false);
         }
 
-        public void SpawnBallShatter(Vector3 pos, float radius, Color color, bool isBoss)
+        public void SpawnBallShatter(Vector3 pos, float radius, Color color, bool isBoss, bool useCrystalShard = false)
         {
             // Cap active shards for 60fps smoothness
             int count = isBoss ? 22 : Mathf.Clamp(Mathf.RoundToInt(8 + radius * 8f), 8, 16);
@@ -77,7 +77,7 @@ namespace BallBlastMania.Visuals
                 go.transform.localScale = Vector3.one * scale;
 
                 var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = ProceduralMeshFactory.ShardMesh;
+                mf.sharedMesh = useCrystalShard ? ProceduralMeshFactory.OctahedronMesh : ProceduralMeshFactory.ShardMesh;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = shardMat;
 
