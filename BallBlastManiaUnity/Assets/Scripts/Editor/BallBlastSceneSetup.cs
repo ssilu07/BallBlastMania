@@ -164,11 +164,11 @@ namespace BallBlastMania.Editor
         {
             SetupMainScene();
 
-            // Production Play Store Identity & Versioning (matches com.royals.cannonballcrusher, bumping v1.5/6 -> v2.0/7)
+            // Production Play Store Identity & Versioning (com.royals.cannonballcrusher, v2.0.0 / versionCode 10)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.royals.cannonballcrusher");
             PlayerSettings.productName = "Ball Blast Mania 3D";
-            PlayerSettings.bundleVersion = "2.0";
-            PlayerSettings.Android.bundleVersionCode = 7;
+            PlayerSettings.bundleVersion = "2.0.0";
+            PlayerSettings.Android.bundleVersionCode = 10;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
