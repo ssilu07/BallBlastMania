@@ -291,9 +291,18 @@ namespace BallBlastMania.Core
             }
         }
 
+        public bool ManualThemeLocked { get; set; }
+
         public void StartLevel(int levelNumber, CannonType cannonType)
         {
             ClearEntities();
+
+            if (!ManualThemeLocked && _arena != null)
+            {
+                var biome = Arena3DEnvironment.GetThemeForLevel(levelNumber);
+                SaveManager.SelectedTheme = biome;
+                _arena.ApplyTheme(biome);
+            }
 
             CurrentLevelConfig = LevelDatabase.GetLevel(levelNumber);
             CurrentDifficulty = LevelDatabase.GetDifficulty(levelNumber);

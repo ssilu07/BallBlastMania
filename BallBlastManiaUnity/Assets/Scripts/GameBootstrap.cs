@@ -21,6 +21,7 @@ namespace BallBlastMania
         [Header("Optional Custom 3D Cannon Prefab (from Drive reference)")]
         public GameObject customCannonPrefab;
 
+        private Arena3DEnvironment _arena;
         private GameManager _gm;
         private ProceduralAudioManager _audio;
         private WebGLUiBridge _webBridge;
@@ -41,8 +42,8 @@ namespace BallBlastMania
             }
 
             var arenaGo = new GameObject("Arena3DEnvironment");
-            var arena = arenaGo.AddComponent<Arena3DEnvironment>();
-            arena.Initialize(mainCam, SaveManager.SelectedTheme);
+            _arena = arenaGo.AddComponent<Arena3DEnvironment>();
+            _arena.Initialize(mainCam, SaveManager.SelectedTheme);
 
             var vfxGo = new GameObject("VFX3DManager");
             var vfx = vfxGo.AddComponent<VFX3DManager>();
@@ -57,7 +58,7 @@ namespace BallBlastMania
 
             var gmGo = new GameObject("GameManager");
             _gm = gmGo.AddComponent<GameManager>();
-            _gm.Initialize(arena, vfx, _audio, cannon, mainCam);
+            _gm.Initialize(_arena, vfx, _audio, cannon, mainCam);
 
             var bridgeGo = new GameObject("WebGLUiBridge");
             _webBridge = bridgeGo.AddComponent<WebGLUiBridge>();
@@ -65,7 +66,7 @@ namespace BallBlastMania
 
             var uiGo = new GameObject("GameUIManager");
             var ui = uiGo.AddComponent<GameUIManager>();
-            ui.Initialize(_gm, arena);
+            ui.Initialize(_gm, _arena);
         }
 
         // ===== WebGL SendMessage Entry Points =====
@@ -162,6 +163,18 @@ namespace BallBlastMania
                     return;
                 }
             }
+        }
+
+        public void WebCycleTheme()
+        {
+            var themes = (GameThemeId[])Enum.GetValues(typeof(GameThemeId));
+            int idx = Array.IndexOf(themes, SaveManager.SelectedTheme);
+            var next = themes[(idx + 1 + themes.Length) % themes.Length];
+            SaveManager.SelectedTheme = next;
+            if (_gm != null) _gm.ManualThemeLocked = true;
+            _arena?.ApplyTheme(next);
+            _audio?.PlayUpgrade();
+            _gm?.NotifyMetaChanged();
         }
     }
 }

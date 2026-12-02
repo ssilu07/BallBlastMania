@@ -899,6 +899,10 @@
               <span id="home-cannon-name">CLASSIC CANNON</span>
               <span style="color:#00e5ff;">&#9656;</span>
             </button>
+            <button class="cannon-chip" id="btn-cycle-theme" type="button" title="Switch Bright Arena Biome">
+              <span id="home-theme-name">SUNNY MEADOW</span>
+              <span style="color:#35f27d;">&#9656;</span>
+            </button>
             <button class="cannon-chip test-lvl-chip" id="btn-open-levels" type="button" title="Inspect & Test Any Level">
               <span>LEVELS (TEST)</span>
               <span style="color:#ffc800;">&#9662;</span>
@@ -1029,7 +1033,7 @@
     </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=15"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=16"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -1273,6 +1277,7 @@
         document.getElementById('home-coins').textContent = (s.totalCoins || 0).toLocaleString();
         document.getElementById('home-stage-badge').textContent = 'STAGE ' + s.level + ' • ' + (s.difficulty || 'EASY').toUpperCase();
         document.getElementById('home-cannon-name').textContent = (s.cannonName || 'CLASSIC').toUpperCase() + ' CANNON';
+        if (s.themeName) document.getElementById('home-theme-name').textContent = s.themeName.toUpperCase();
         document.getElementById('btn-play-txt').textContent = 'PLAY • LVL ' + s.level;
         document.getElementById('hud-wave-lbl').textContent = 'STAGE ' + s.level + ' • ' + (s.mode || 'ARCADE');
 
@@ -1351,6 +1356,7 @@
       document.getElementById('upg-firePower').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'firePower'));
       document.getElementById('upg-coinValue').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'coinValue'));
       document.getElementById('btn-cycle-cannon').addEventListener('click', () => sendToUnity('WebCycleCannon', 1));
+      document.getElementById('btn-cycle-theme').addEventListener('click', () => sendToUnity('WebCycleTheme'));
       document.getElementById('btn-open-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.add('active'));
       document.getElementById('btn-close-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.remove('active'));
 
@@ -1371,9 +1377,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=15",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=15",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=15",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=16",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=16",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=16",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},

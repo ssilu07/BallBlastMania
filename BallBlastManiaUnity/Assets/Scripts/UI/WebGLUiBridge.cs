@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using BallBlastMania.Core;
 using BallBlastMania.Data;
+using BallBlastMania.Visuals;
 using UnityEngine;
 
 namespace BallBlastMania.UI
@@ -58,9 +59,11 @@ namespace BallBlastMania.UI
             string diffLabel = LevelDatabase.GetDifficulty(lvl).Label();
             string modeBadge = LevelDatabase.GetLevelTypeBadge(cfg.LevelType);
 
+            string themeName = Arena3DEnvironment.GetThemeDisplayName(SaveManager.SelectedTheme);
+
             string json = string.Format(
                 CultureInfo.InvariantCulture,
-                "{{\"screen\":\"{0}\",\"level\":{1},\"difficulty\":\"{2}\",\"mode\":\"{3}\",\"bestScore\":{4},\"totalCoins\":{5},\"totalStars\":{6},\"cannonName\":\"{7}\",\"cannonBonus\":\"{8}\",\"soundEnabled\":{9},\"reduceShake\":{10},\"upgrades\":{{\"fireSpeed\":{{\"level\":{11},\"max\":{12},\"cost\":{13},\"stat\":\"{14}\"}},\"firePower\":{{\"level\":{15},\"max\":{16},\"cost\":{17},\"stat\":\"{18}\"}},\"coinValue\":{{\"level\":{19},\"max\":{20},\"cost\":{21},\"stat\":\"{22}\"}}}}}}",
+                "{{\"screen\":\"{0}\",\"level\":{1},\"difficulty\":\"{2}\",\"mode\":\"{3}\",\"bestScore\":{4},\"totalCoins\":{5},\"totalStars\":{6},\"cannonName\":\"{7}\",\"cannonBonus\":\"{8}\",\"soundEnabled\":{9},\"reduceShake\":{10},\"themeName\":\"{23}\",\"upgrades\":{{\"fireSpeed\":{{\"level\":{11},\"max\":{12},\"cost\":{13},\"stat\":\"{14}\"}},\"firePower\":{{\"level\":{15},\"max\":{16},\"cost\":{17},\"stat\":\"{18}\"}},\"coinValue\":{{\"level\":{19},\"max\":{20},\"cost\":{21},\"stat\":\"{22}\"}}}}}}",
                 _game.ScreenState,
                 lvl,
                 Escape(diffLabel),
@@ -74,7 +77,8 @@ namespace BallBlastMania.UI
                 SaveManager.ReduceShake ? "true" : "false",
                 speedLvl, CannonUpgrades.GetMaxLevel(UpgradeCategory.FireRate), speedCost.HasValue ? speedCost.Value : -1, Escape(upg.GetStatText(UpgradeCategory.FireRate)),
                 powerLvl, CannonUpgrades.GetMaxLevel(UpgradeCategory.Dps), powerCost.HasValue ? powerCost.Value : -1, Escape(upg.GetStatText(UpgradeCategory.Dps)),
-                coinLvl, CannonUpgrades.GetMaxLevel(UpgradeCategory.CoinValue), coinCost.HasValue ? coinCost.Value : -1, Escape(upg.GetStatText(UpgradeCategory.CoinValue))
+                coinLvl, CannonUpgrades.GetMaxLevel(UpgradeCategory.CoinValue), coinCost.HasValue ? coinCost.Value : -1, Escape(upg.GetStatText(UpgradeCategory.CoinValue)),
+                Escape(themeName)
             );
             BallBlast_EmitUiEvent("snapshot", json);
         }
