@@ -72,7 +72,6 @@ namespace BallBlastMania
         // ===== WebGL SendMessage Entry Points =====
         public void WebRequestState()
         {
-            _webBridge?.EmitLevelsCatalog();
             _webBridge?.EmitFullSnapshot();
         }
 

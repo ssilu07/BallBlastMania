@@ -894,20 +894,6 @@
             <div class="logo-main">BALL BLAST<br/>MANIA</div>
           </div>
           <div class="logo-sub-ribbon" id="home-stage-badge">STAGE 1 • ARCADE</div>
-          <div class="hero-chips">
-            <button class="cannon-chip" id="btn-cycle-cannon" type="button" title="Switch 3D Cannon">
-              <span id="home-cannon-name">CLASSIC CANNON</span>
-              <span style="color:#00e5ff;">&#9656;</span>
-            </button>
-            <button class="cannon-chip" id="btn-cycle-theme" type="button" title="Switch Bright Arena Biome">
-              <span id="home-theme-name">SUNNY MEADOW</span>
-              <span style="color:#35f27d;">&#9656;</span>
-            </button>
-            <button class="cannon-chip test-lvl-chip" id="btn-open-levels" type="button" title="Inspect & Test Any Level">
-              <span>LEVELS (TEST)</span>
-              <span style="color:#ffc800;">&#9662;</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -1018,27 +1004,9 @@
       </div>
     </div>
 
-    <!-- TESTING LEVELS INSPECTOR MODAL -->
-    <div class="modal-backdrop" id="levels-modal">
-      <div class="modal-card levels-card">
-        <div class="levels-header">
-          <div>
-            <div class="arcade-title" style="font-size:22px;line-height:1;">LEVELS (ENDLESS)</div>
-            <div style="font-size:11px;font-weight:800;color:#93c5fd;margin-top:2px;">Tap any stage or jump to 1–9999+</div>
-          </div>
-          <button class="toy-btn btn-coral levels-close-btn" id="btn-close-levels" type="button" aria-label="Close">×</button>
-        </div>
-        <div style="display:flex;gap:8px;width:100%;margin-bottom:8px;">
-          <input id="jump-level-input" type="number" min="1" max="9999" placeholder="Jump to level (e.g. 50, 105, 1000)"
-                 style="flex:1;padding:8px 12px;border-radius:12px;border:2px solid rgba(0,229,255,0.45);background:#0c132b;color:#fff;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;outline:none;" />
-          <button class="toy-btn btn-emerald" id="btn-jump-level" type="button" style="padding:0 16px;height:38px;border-radius:12px;font-size:15px;">GO</button>
-        </div>
-        <div class="levels-grid" id="levels-grid"></div>
-      </div>
-    </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=17"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=18"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -1244,45 +1212,17 @@
               void card.offsetWidth;
               card.classList.add('popped');
             }
-          } else if (type === 'levelsCatalog') {
-            renderLevelsCatalog(data && data.levels ? data.levels : []);
           } else if (type === 'runEnded') {
             showResultModal(data);
           }
         }
       };
 
-      function renderLevelsCatalog(levels) {
-        const grid = document.getElementById('levels-grid');
-        if (!grid) return;
-        grid.innerHTML = '';
-        levels.forEach((item) => {
-          const tile = document.createElement('button');
-          tile.type = 'button';
-          tile.className = 'lvl-tile' + (item.isBoss ? ' boss' : (item.mode !== 'ARCADE' ? ' special' : ''));
-          tile.innerHTML =
-            '<div class="lvl-tile-top"><span class="lvl-num">LVL ' + item.level + '</span><span class="lvl-diff">' + item.difficulty + '</span></div>' +
-            '<div class="lvl-mode">' + item.mode + '</div>' +
-            '<div class="lvl-desc">' + item.desc + ' • HP ' + item.hp + '</div>';
-          tile.addEventListener('click', () => {
-            document.getElementById('levels-modal').classList.remove('active');
-            document.getElementById('hud-score').textContent = '0';
-            document.getElementById('hud-coins').textContent = '0';
-            document.getElementById('hud-progress').style.width = '0%';
-            document.getElementById('hud-combo').classList.remove('active');
-            sendToUnity('WebStartSpecificLevel', item.level);
-          });
-          grid.appendChild(tile);
-        });
-      }
-
       function applySnapshot(s) {
         latestSnap = s;
         document.getElementById('home-best').textContent = (s.bestScore || 0).toLocaleString();
         document.getElementById('home-coins').textContent = (s.totalCoins || 0).toLocaleString();
         document.getElementById('home-stage-badge').textContent = 'STAGE ' + s.level + ' • ' + (s.difficulty || 'EASY').toUpperCase();
-        document.getElementById('home-cannon-name').textContent = (s.cannonName || 'CLASSIC').toUpperCase() + ' CANNON';
-        if (s.themeName) document.getElementById('home-theme-name').textContent = s.themeName.toUpperCase();
         document.getElementById('btn-play-txt').textContent = 'PLAY • LVL ' + s.level;
         document.getElementById('hud-wave-lbl').textContent = 'STAGE ' + s.level + ' • ' + (s.mode || 'ARCADE');
 
@@ -1360,20 +1300,6 @@
       document.getElementById('upg-fireSpeed').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'fireSpeed'));
       document.getElementById('upg-firePower').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'firePower'));
       document.getElementById('upg-coinValue').addEventListener('click', () => sendToUnity('WebBuyUpgrade', 'coinValue'));
-      document.getElementById('btn-cycle-cannon').addEventListener('click', () => sendToUnity('WebCycleCannon', 1));
-      document.getElementById('btn-cycle-theme').addEventListener('click', () => sendToUnity('WebCycleTheme'));
-      document.getElementById('btn-open-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.add('active'));
-      document.getElementById('btn-close-levels').addEventListener('click', () => document.getElementById('levels-modal').classList.remove('active'));
-      document.getElementById('btn-jump-level').addEventListener('click', () => {
-        const inp = document.getElementById('jump-level-input');
-        const target = Math.max(1, Math.min(9999, parseInt(inp.value, 10) || 1));
-        document.getElementById('levels-modal').classList.remove('active');
-        document.getElementById('hud-score').textContent = '0';
-        document.getElementById('hud-coins').textContent = '0';
-        document.getElementById('hud-progress').style.width = '0%';
-        document.getElementById('hud-combo').classList.remove('active');
-        sendToUnity('WebStartSpecificLevel', target);
-      });
 
       document.getElementById('btn-pause').addEventListener('click', () => sendToUnity('WebPauseGame'));
       document.getElementById('btn-resume').addEventListener('click', () => sendToUnity('WebResumeGame'));
@@ -1392,9 +1318,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=17",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=17",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=17",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=18",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=18",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=18",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
