@@ -17,7 +17,9 @@ namespace BallBlastMania.Core
     public class GameManager : MonoBehaviour
     {
         private const float PixelToWorld = 9.0f / 1080f; // 1080px -> 9.0 world units
-        private const float Gravity = 11.5f;
+        private const float Gravity = 6.2f;
+        private const float MaxFallSpeed = 8.4f;
+        private const float StartGraceSeconds = 0.75f;
         private const float BaseBulletSpeed = 24.0f;
         private const float BulletRadius = 0.14f;
         private const float CannonY = 0.42f;
@@ -146,6 +148,8 @@ namespace BallBlastMania.Core
 
         // Run internals
         private float _gameTime;
+        private float _startGraceTimer;
+        private bool _initialWaveSpawned;
         private float _fireTimer;
         private float _spawnTimer;
         private int _ballsSpawned;
@@ -320,6 +324,8 @@ namespace BallBlastMania.Core
             BossHpRatio = 1f;
 
             _gameTime = 0f;
+            _startGraceTimer = StartGraceSeconds;
+            _initialWaveSpawned = false;
             _fireTimer = 0f;
             _spawnTimer = 0f;
             _ballsSpawned = 0;
@@ -350,8 +356,6 @@ namespace BallBlastMania.Core
             _cannon.ApplySkin(cannonType);
             _cannon.SetShieldActive(false);
             _cannon.SetShowcaseMode(false);
-
-            SpawnInitialWave();
 
             _lastSentProgress = 0f;
             _lastSentBossRatio = 1f;
@@ -449,22 +453,22 @@ namespace BallBlastMania.Core
             switch (type)
             {
                 case LevelType.Boss:
-                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
-                        ScaledHp(1f), 0f, -1.2f, CannonDatabase.Hex(0xFF3838), 0, false, true);
+                    SpawnSingleBall(-2.5f, 10.6f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 1.65f, 1.4f, CannonDatabase.Hex(0xFF3838), 0, false, true);
                     break;
                 case LevelType.MiniBossDuo:
-                    SpawnSingleBall(-1.8f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
-                        ScaledHp(1f), 0.8f, -1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
-                    SpawnSingleBall(1.8f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
-                        ScaledHp(1f), -0.8f, -1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
+                    SpawnSingleBall(-2.9f, 10.6f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 1.35f, 1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
+                    SpawnSingleBall(2.9f, 10.6f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), -1.35f, 1.2f, CannonDatabase.Hex(0xFF7F50), 0, false, true);
                     break;
                 case LevelType.SplitFrenzy:
-                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
-                        ScaledHp(1f), UnityEngine.Random.Range(-1.2f, 1.2f), -1.0f, CannonDatabase.Hex(0xFF1744), 0, false, true);
+                    SpawnSingleBall(-2.3f, 10.6f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 1.45f, 1.3f, CannonDatabase.Hex(0xFF1744), 0, false, true);
                     break;
                 case LevelType.Titan:
-                    SpawnSingleBall(0f, Arena3DEnvironment.TopY + 1.2f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
-                        ScaledHp(1f), UnityEngine.Random.Range(-0.5f, 0.5f), -0.8f, CannonDatabase.Hex(0x8E44AD), 0, false, true);
+                    SpawnSingleBall(-2.2f, 10.6f, CurrentLevelConfig.BallRadiusMax * PixelToWorld,
+                        ScaledHp(1f), 1.25f, 1.2f, CannonDatabase.Hex(0x8E44AD), 0, false, true);
                     break;
                 case LevelType.BossSpawner:
                     _bossSpawnerActive = true;
@@ -525,20 +529,28 @@ namespace BallBlastMania.Core
             else if (t == LevelType.Zigzag) col = CannonDatabase.Hex(0x536DFE);
             else if (t == LevelType.Pinball) col = CannonDatabase.Hex(0x00E5FF);
 
-            float x = slot.HasValue && slot.Value.XFraction > 0.01f
-                ? Mathf.Lerp(-Arena3DEnvironment.ArenaHalfWidth + r, Arena3DEnvironment.ArenaHalfWidth - r, slot.Value.XFraction)
-                : UnityEngine.Random.Range(-Arena3DEnvironment.ArenaHalfWidth + r + 0.2f, Arena3DEnvironment.ArenaHalfWidth - r - 0.2f);
-            float y = Arena3DEnvironment.TopY + r * 0.5f;
-            float vx = UnityEngine.Random.Range(-spd * 0.5f, spd * 0.5f) + (slot.HasValue ? slot.Value.VelocityXBias * PixelToWorld : 0f);
-            float vy = -UnityEngine.Random.Range(0.5f, 1.8f);
-
+            float x, y, vx, vy;
             if (t == LevelType.Pinball)
             {
-                bool left = UnityEngine.Random.value > 0.5f;
+                bool left = (_nextBallId % 2 == 0);
                 x = left ? -Arena3DEnvironment.ArenaHalfWidth + r : Arena3DEnvironment.ArenaHalfWidth - r;
-                y = UnityEngine.Random.Range(9.5f, 13.0f);
-                vx = left ? spd * 1.1f : -spd * 1.1f;
-                vy = UnityEngine.Random.Range(-1.5f, 1.5f);
+                y = UnityEngine.Random.Range(9.4f, 11.4f);
+                vx = left ? Mathf.Clamp(spd * 0.95f, 2.2f, 4.4f) : -Mathf.Clamp(spd * 0.95f, 2.2f, 4.4f);
+                vy = UnityEngine.Random.Range(-0.8f, 0.8f);
+            }
+            else
+            {
+                // Side-entry arc spawning (Ball Blast style): smoothly arcs inward from left/right upper edges
+                bool fromLeft = slot.HasValue && slot.Value.XFraction > 0.01f
+                    ? slot.Value.XFraction < 0.5f
+                    : (_nextBallId % 2 == 0);
+                x = fromLeft
+                    ? -Arena3DEnvironment.ArenaHalfWidth + r + 0.12f
+                    : Arena3DEnvironment.ArenaHalfWidth - r - 0.12f;
+                y = UnityEngine.Random.Range(9.4f, 11.2f);
+                float baseInward = Mathf.Clamp(spd * 0.65f, 1.45f, 3.1f);
+                vx = (fromLeft ? baseInward : -baseInward) + (slot.HasValue ? slot.Value.VelocityXBias * PixelToWorld * 0.35f : 0f);
+                vy = UnityEngine.Random.Range(0.45f, 1.65f);
             }
 
             SpawnSingleBall(x, y, r, hp, vx, vy, col, armorHp, isGolden, false);
@@ -574,7 +586,8 @@ namespace BallBlastMania.Core
             float r = Mathf.Lerp(CurrentLevelConfig.BallRadiusMin, CurrentLevelConfig.BallRadiusMax, prog) * PixelToWorld;
             int hp = ScaledHp(0.6f + prog * 0.8f);
             Color col = Color.Lerp(CannonDatabase.Hex(0x2ECC71), CannonDatabase.Hex(0xFF1744), prog);
-            SpawnSingleBall(0f, Arena3DEnvironment.TopY + r, r, hp, UnityEngine.Random.Range(-1.5f, 1.5f), -1.0f, col, 0, false, false);
+            bool duelLeft = (wave % 2 == 1);
+            SpawnSingleBall(duelLeft ? -2.6f : 2.6f, 10.4f, r, hp, duelLeft ? 1.55f : -1.55f, 1.1f, col, 0, false, false);
             _vfx.SpawnFloatingText(new Vector3(0f, 10.5f, 0f), $"DUEL {wave}/{CurrentLevelConfig.BallCount}", col, 5.2f);
         }
 
@@ -894,6 +907,17 @@ namespace BallBlastMania.Core
 
         private void UpdateSpawning(float dt)
         {
+            if (!_initialWaveSpawned)
+            {
+                _startGraceTimer -= dt;
+                if (_startGraceTimer <= 0f)
+                {
+                    _initialWaveSpawned = true;
+                    SpawnInitialWave();
+                }
+                return;
+            }
+
             var type = CurrentLevelConfig.LevelType;
             if (type == LevelType.TetrisDrop)
             {
@@ -1065,6 +1089,7 @@ namespace BallBlastMania.Core
                 if (b.TetrisRow == -99) continue; // Boss Spawner stays anchored at top
 
                 b.Vel.y -= Gravity * gravMult * effDt;
+                if (b.Vel.y < -MaxFallSpeed) b.Vel.y = -MaxFallSpeed;
                 b.Pos += b.Vel * effDt;
 
                 if (type == LevelType.Zigzag)
@@ -1594,6 +1619,7 @@ namespace BallBlastMania.Core
 
         private void CheckLevelComplete()
         {
+            if (!_initialWaveSpawned) return;
             bool done = false;
             var type = CurrentLevelConfig.LevelType;
 

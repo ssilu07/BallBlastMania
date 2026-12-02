@@ -1029,7 +1029,7 @@
     </div>
   </div>
 
-  <script src="Build/{{{ LOADER_FILENAME }}}?v=14"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}?v=15"></script>
   <script>
     (function () {
       const canvas = document.getElementById('unity-canvas');
@@ -1371,9 +1371,9 @@
       // Boot Unity WebGL inside the 9:16 frame
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=14",
-        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=14",
-        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=14",
+        dataUrl: "Build/{{{ DATA_FILENAME }}}?v=15",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}?v=15",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}?v=15",
         streamingAssetsUrl: "StreamingAssets",
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
