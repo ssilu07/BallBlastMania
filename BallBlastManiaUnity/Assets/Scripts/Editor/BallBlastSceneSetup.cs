@@ -160,7 +160,12 @@ namespace BallBlastMania.Editor
         }
 
         [MenuItem("BallBlastMania/Build Android Release AAB")]
-        public static void BuildAndroidAAB()
+        public static void BuildAndroidAAB() => BuildAndroidPlayer(true, "app-release.aab");
+
+        [MenuItem("BallBlastMania/Build Android Release APK")]
+        public static void BuildAndroidAPK() => BuildAndroidPlayer(false, "BallBlastMania3D-v2.0.apk");
+
+        private static void BuildAndroidPlayer(bool buildAppBundle, string fileName)
         {
             SetupMainScene();
 
@@ -187,32 +192,33 @@ namespace BallBlastMania.Editor
             PlayerSettings.Android.keyaliasName = keyAlias;
             PlayerSettings.Android.keyaliasPass = keyPass;
 
-            EditorUserBuildSettings.buildAppBundle = true;
+            EditorUserBuildSettings.buildAppBundle = buildAppBundle;
             EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
 
             string outDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "..", "releases"));
             if (!System.IO.Directory.Exists(outDir))
                 System.IO.Directory.CreateDirectory(outDir);
-            string aabPath = System.IO.Path.Combine(outDir, "app-release.aab");
+            string outPath = System.IO.Path.Combine(outDir, fileName);
 
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Scenes/MainGame.unity" },
-                locationPathName = aabPath,
+                locationPathName = outPath,
                 target = BuildTarget.Android,
                 options = BuildOptions.None
             };
 
+            string kind = buildAppBundle ? "AAB" : "APK";
             var report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             {
-                Debug.LogError($"[BallBlastSceneSetup] Android AAB Build FAILED: {report.summary.result} ({report.summary.totalErrors} errors)");
+                Debug.LogError($"[BallBlastSceneSetup] Android {kind} Build FAILED: {report.summary.result} ({report.summary.totalErrors} errors)");
                 EditorApplication.Exit(1);
             }
             else
             {
-                var fi = new System.IO.FileInfo(aabPath);
-                Debug.Log($"[BallBlastSceneSetup] Android AAB Build SUCCEEDED in {report.summary.totalTime.TotalSeconds:0.0}s -> {aabPath} ({fi.Length / (1024f * 1024f):0.00} MB)");
+                var fi = new System.IO.FileInfo(outPath);
+                Debug.Log($"[BallBlastSceneSetup] Android {kind} Build SUCCEEDED in {report.summary.totalTime.TotalSeconds:0.0}s -> {outPath} ({fi.Length / (1024f * 1024f):0.00} MB)");
             }
         }
     }
