@@ -19,7 +19,26 @@ jobs:
           bundler-cache: true
 
       - name: Decode Play Store key
-        run: echo "${{ secrets.PLAY_STORE_JSON_KEY_BASE64 }}" | base64 -d > fastlane/play-store-key.json
+        env:
+          RAW_KEY: ${{ secrets.PLAY_STORE_JSON_KEY_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, sys
+          raw = os.environ.get("RAW_KEY", "").strip()
+          if not raw:
+              print("ERROR: PLAY_STORE_JSON_KEY_BASE64 secret is empty!", file=sys.stderr)
+              sys.exit(1)
+          if raw.startswith("{"):
+              content = raw
+          else:
+              cleaned = "".join(raw.split())
+              pad = (-len(cleaned)) % 4
+              content = base64.b64decode(cleaned + ("=" * pad)).decode("utf-8")
+          json.loads(content)
+          with open("fastlane/play-store-key.json", "w", encoding="utf-8") as f:
+              f.write(content)
+          print("Decoded valid Play Store service account JSON successfully.")
+          PY
 
       - name: Upload Unity 3D Release AAB to Play Store (production)
         if: hashFiles('releases/app-release.aab') != ''
