@@ -30,12 +30,20 @@ namespace BallBlastMania.Visuals
         private static Mesh _cylinderMesh;
         private static Mesh _capsuleMesh;
         private static Mesh _smoothSphereMesh;
+        private static Mesh _wingBladeMesh;
+        private static Mesh _hexPrismMesh;
+        private static Mesh _sleekRailBarrelMesh;
+        private static Mesh _curvedHornMesh;
 
         private static readonly Dictionary<string, Texture2D> StoneTexCache = new();
 
         public static Mesh FacetedSphere => _facetedSphere ??= CreateIcosphere(subdivisions: 2, flatShaded: true);
         public static Mesh CrystalGemMesh => _crystalGemMesh ??= CreateIcosphere(subdivisions: 1, flatShaded: true);
         public static Mesh LatheCannonBarrel => _latheBarrel ??= CreateLatheCannonBarrel();
+        public static Mesh SleekRailBarrelMesh => _sleekRailBarrelMesh ??= CreateSleekRailBarrel();
+        public static Mesh WingBladeMesh => _wingBladeMesh ??= CreateWingBladeMesh();
+        public static Mesh HexPrismMesh => _hexPrismMesh ??= CreateHexPrismMesh();
+        public static Mesh CurvedHornMesh => _curvedHornMesh ??= CreateCurvedHornMesh();
         public static Mesh ShardMesh => _shardMesh ??= CreateRockChunkShard();
         public static Mesh TorusMesh => _torusMesh ??= CreateTorus(1.0f, 0.085f, 32, 14);
         public static Mesh ThinBevelRingMesh => _thinRingMesh ??= CreateTorus(1.0f, 0.048f, 24, 10);
@@ -182,6 +190,74 @@ namespace BallBlastMania.Visuals
             return tex;
         }
 
+        /// <summary>
+        /// Ultra-clean glossy arcade ball texture with 3 crisp progressive breakage crack stages:
+        /// stage 0 = pristine smooth candy/gem gradient,
+        /// stage 1 = crisp hairline impact cracks (<70% HP),
+        /// stage 2 = deep branching shatter fissures (<35% HP).
+        /// </summary>
+        public static Texture2D GetCleanCrackTexture(Color baseColor, int crackStage, bool glowCracks = false)
+        {
+            crackStage = Mathf.Clamp(crackStage, 0, 2);
+            string key = $"CleanBall_{ColorUtility.ToHtmlStringRGB(baseColor)}_S{crackStage}_{(glowCracks ? "G" : "N")}";
+            if (StoneTexCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            var pixels = new Color[size * size];
+
+            Color lightTop = Color.Lerp(baseColor, Color.white, 0.24f);
+            Color deepBot  = Color.Lerp(baseColor, Color.black, 0.22f);
+
+            // Smooth, spotless studio gradient (zero muddy noise!)
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (float)y / (size - 1);
+                Color rowCol = ny > 0.5f
+                    ? Color.Lerp(baseColor, lightTop, (ny - 0.5f) * 2f)
+                    : Color.Lerp(deepBot, baseColor, ny * 2f);
+                for (int x = 0; x < size; x++)
+                    pixels[y * size + x] = rowCol;
+            }
+
+            if (crackStage >= 1)
+            {
+                var rng = new System.Random(1337 + crackStage * 97);
+                Color crackDark = glowCracks
+                    ? Color.Lerp(baseColor, Color.white, 0.85f)
+                    : Color.Lerp(baseColor, new Color(0.05f, 0.06f, 0.10f), 0.72f);
+                Color crackRim = Color.Lerp(baseColor, Color.white, 0.52f);
+
+                int branches = crackStage == 1 ? 5 : 12;
+                int segsPerBranch = crackStage == 1 ? 4 : 6;
+                int thick = crackStage == 1 ? 1 : 2;
+
+                for (int b = 0; b < branches; b++)
+                {
+                    float x = (float)rng.NextDouble() * size;
+                    float y = (float)rng.NextDouble() * size;
+                    float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                    for (int s = 0; s < segsPerBranch; s++)
+                    {
+                        angle += (float)(rng.NextDouble() - 0.5) * 1.15f;
+                        float len = 18f + (float)rng.NextDouble() * 26f;
+                        float nx = x + Mathf.Cos(angle) * len;
+                        float ny = y + Mathf.Sin(angle) * len;
+                        // Subtle bright bevel edge beside the dark crack for crisp 3D depth
+                        DrawLine(pixels, size, x + 2f, y + 2f, nx + 2f, ny + 2f, crackRim, 1);
+                        DrawLine(pixels, size, x, y, nx, ny, crackDark, thick);
+                        x = nx; y = ny;
+                    }
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Repeat;
+            StoneTexCache[key] = tex;
+            return tex;
+        }
+
         private static void DrawLine(Color[] pixels, int size, float x0, float y0, float x1, float y1, Color col, int thickness)
         {
             int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(new Vector2(x0, y0), new Vector2(x1, y1))));
@@ -268,6 +344,133 @@ namespace BallBlastMania.Visuals
                 }
             }
             return BuildMesh("LatheCannonBarrel", verts, tris, flatShaded: false);
+        }
+
+        private static Mesh CreateSleekRailBarrel()
+        {
+            Vector2[] profile =
+            {
+                new(0.01f, 0.00f), new(0.46f, 0.04f), new(0.42f, 0.24f),
+                new(0.32f, 0.36f), new(0.35f, 0.56f), new(0.28f, 0.72f),
+                new(0.27f, 1.06f), new(0.34f, 1.18f), new(0.31f, 1.32f),
+                new(0.22f, 1.34f), new(0.18f, 1.14f)
+            };
+            const int segs = 24;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int s = 0; s <= segs; s++)
+            {
+                float a = (float)s / segs * Mathf.PI * 2f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                for (int p = 0; p < profile.Length; p++)
+                    verts.Add(new Vector3(profile[p].x * ca, profile[p].y, profile[p].x * sa));
+            }
+            int stride = profile.Length;
+            for (int s = 0; s < segs; s++)
+            {
+                for (int p = 0; p < stride - 1; p++)
+                {
+                    int a = s * stride + p;
+                    int b = (s + 1) * stride + p;
+                    int c = (s + 1) * stride + (p + 1);
+                    int d = s * stride + (p + 1);
+                    tris.AddRange(new[] { a, d, b, b, d, c });
+                }
+            }
+            return BuildMesh("SleekRailBarrel", verts, tris, flatShaded: false);
+        }
+
+        private static Mesh CreateWingBladeMesh()
+        {
+            // Sculpted swept feather/blade extending outward (+X) and upward (+Y)
+            var verts = new List<Vector3>
+            {
+                new(0.00f, -0.06f,  0.05f), // 0 root bottom front
+                new(0.00f,  0.22f,  0.05f), // 1 root top front
+                new(0.58f,  0.54f,  0.00f), // 2 outer tip
+                new(0.32f,  0.02f,  0.00f), // 3 trailing edge
+                new(0.00f, -0.06f, -0.05f), // 4 root bottom back
+                new(0.00f,  0.22f, -0.05f)  // 5 root top back
+            };
+            var tris = new List<int>
+            {
+                // Front face (+Z)
+                0, 1, 2,  0, 2, 3,
+                // Back face (-Z)
+                4, 2, 5,  4, 3, 2,
+                // Root cap (-X)
+                0, 4, 5,  0, 5, 1,
+                // Leading top ridge
+                1, 5, 2,
+                // Trailing bottom ridge
+                0, 3, 4
+            };
+            return BuildMesh("WingBlade", verts, tris, flatShaded: true);
+        }
+
+        private static Mesh CreateHexPrismMesh()
+        {
+            var verts = new List<Vector3>
+            {
+                new(0f, -0.5f, 0f), // bottom center
+                new(0f,  0.65f, 0f) // pointed top tip
+            };
+            var tris = new List<int>();
+            const int segs = 6;
+            for (int i = 0; i < segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                float r = 0.48f;
+                float rTop = 0.38f;
+                verts.Add(new Vector3(Mathf.Cos(a) * r, -0.5f, Mathf.Sin(a) * r));
+                verts.Add(new Vector3(Mathf.Cos(a) * rTop, 0.35f, Mathf.Sin(a) * rTop));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int next = (i + 1) % segs;
+                int b0 = 2 + i * 2, t0 = b0 + 1, b1 = 2 + next * 2, t1 = b1 + 1;
+                tris.AddRange(new[] { 0, b0, b1, b0, t0, b1, b1, t0, t1, 1, t1, t0 });
+            }
+            return BuildMesh("HexCrystalPrism", verts, tris, flatShaded: true);
+        }
+
+        private static Mesh CreateCurvedHornMesh()
+        {
+            // Tapered swept horn curving upward (+Y) and outward (+X)
+            Vector3[] centers =
+            {
+                new(0.00f, 0.00f, 0f),
+                new(0.08f, 0.22f, 0f),
+                new(0.22f, 0.46f, 0f),
+                new(0.18f, 0.74f, 0f),
+                new(0.04f, 0.96f, 0f)
+            };
+            float[] radii = { 0.16f, 0.13f, 0.095f, 0.055f, 0.006f };
+            const int segs = 10;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            for (int r = 0; r < centers.Length; r++)
+            {
+                for (int s = 0; s <= segs; s++)
+                {
+                    float a = (float)s / segs * Mathf.PI * 2f;
+                    verts.Add(centers[r] + new Vector3(Mathf.Cos(a) * radii[r], 0f, Mathf.Sin(a) * radii[r]));
+                }
+            }
+            int stride = segs + 1;
+            for (int r = 0; r < centers.Length - 1; r++)
+            {
+                for (int s = 0; s < segs; s++)
+                {
+                    int a = r * stride + s;
+                    int b = r * stride + (s + 1);
+                    int c = (r + 1) * stride + (s + 1);
+                    int d = (r + 1) * stride + s;
+                    tris.AddRange(new[] { a, d, b, b, d, c });
+                }
+            }
+            return BuildMesh("CurvedHorn", verts, tris, flatShaded: false);
         }
 
         private static Mesh CreateIcosphere(int subdivisions, bool flatShaded)

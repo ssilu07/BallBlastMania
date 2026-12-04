@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ball Blast Mania — All 20 3D Cannons Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b16;
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-elevated: rgba(23, 33, 58, 0.94);
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --mythic: #f472b6;
+      --legendary: #f59e0b;
+      --epic: #c084fc;
+      --rare: #38bdf8;
+      --common: #94a3b8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scrollbar-gutter: stable;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 18%, rgba(232, 121, 249, 0.12), transparent 44%),
+        var(--bg);
+      color: var(--text);
+      min-block-size: 100dvb;
+      line-height: 1.45;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 1.25rem;
+      inline-size: min(1440px, 100%);
+      margin-inline: auto;
+      padding-block: 1.25rem 2.5rem;
+      padding-inline: clamp(0.85rem, 2.5vw, 1.75rem);
+    }
+
+    .top-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: safe center;
+      justify-content: space-between;
+      gap: 0.9rem 1.25rem;
+      padding: 1rem 1.25rem;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .brand-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .live-dot {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+    }
+
+    h1 {
+      font-size: clamp(1.25rem, 2.4vw, 1.8rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      flex-wrap: balance;
+      align-items: safe center;
+      gap: 0.5rem;
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* Interactive 3D Hero Stage */
+    .stage-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.9fr);
+      gap: 1.25rem;
+      padding: 1.15rem;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+    }
+
+    @media (max-width: 900px) {
+      .stage-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .viewport-wrap {
+      position: relative;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 35%, #16223e 0%, #090e1c 75%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      aspect-ratio: 16 / 10;
+      min-block-size: 320px;
+      overflow: clip;
+    }
+
+    #hero-canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+    }
+
+    .viewport-hint {
+      position: absolute;
+      inset-block-end: 0.75rem;
+      inset-inline-start: 0.85rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(7, 11, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.75rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .inspector-pane {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      min-inline-size: 0;
+    }
+
+    .inspector-top {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .tier-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      inline-size: fit-content;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .inspector-title {
+      font-size: clamp(1.5rem, 2.8vw, 2.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .inspector-desc {
+      color: #cbd5e1;
+      font-size: 0.9375rem;
+    }
+
+    .perks-box {
+      padding: 0.85rem 1rem;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.56);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .perks-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-block-end: 0.35rem;
+    }
+
+    .perks-value {
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 0.95rem;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+
+    .stat-chip {
+      padding: 0.65rem 0.8rem;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .stat-chip-lbl {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .stat-chip-val {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .inspector-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .action-btn {
+      flex: 1 1 130px;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      padding: 0.68rem 1rem;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(-1px);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .action-btn.active {
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* 20-Cannon Responsive Subgrid Gallery */
+    .cannon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      grid-template-rows: auto;
+      gap: 1rem;
+    }
+
+    .cannon-card {
+      container: cannon-card / inline-size;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-rows: subgrid;
+      grid-row: span 4;
+      gap: 0.65rem;
+      padding: 0.9rem;
+      border-radius: 18px;
+      background: var(--surface-elevated);
+      border: 2px solid rgba(148, 163, 184, 0.18);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      position: relative;
+    }
+
+    .cannon-card[hidden] {
+      display: none;
+    }
+
+    .cannon-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .cannon-card.is-selected {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25), 0 14px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .cannon-card.is-new::after {
+      content: "NEW 3D";
+      position: absolute;
+      inset-block-start: 0.85rem;
+      inset-inline-end: 0.85rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      color: #fff;
+      pointer-events: none;
+    }
+
+    .card-thumb {
+      display: block;
+      inline-size: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 40%, #1e293b 0%, #090e1c 80%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .card-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-inline-size: 0;
+    }
+
+    .card-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .card-title {
+      font-size: clamp(1rem, 6cqi, 1.25rem);
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .card-body {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .card-bonus {
+      color: #fde047;
+      font-weight: 600;
+      margin-block-start: 0.3rem;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding-block-start: 0.35rem;
+      border-block-start: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .cost-tag {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    .inspect-btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe;
+      padding: 0.42rem 0.85rem;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .inspect-btn:hover {
+      background: rgba(56, 189, 248, 0.3);
+    }
+
+    .rarity-common { color: var(--common); }
+    .rarity-rare { color: var(--rare); }
+    .rarity-epic { color: var(--epic); }
+    .rarity-legendary { color: var(--legendary); }
+    .rarity-mythic { color: var(--mythic); }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="top-header">
+      <div class="brand-block">
+        <span class="brand-eyebrow"><span class="live-dot"></span> Ball Blast Mania 3D • Armory Gallery</span>
+        <h1>All 20 Sculpted 3D Cannons</h1>
+        <p class="brand-sub">Click any cannon below to rotate, zoom, & test-fire its live 3D model above.</p>
+      </div>
+
+      <nav class="filter-toolbar" aria-label="Filter cannons by tier">
+        <button class="filter-btn" data-filter="all" aria-pressed="true">All (20)</button>
+        <button class="filter-btn" data-filter="new" aria-pressed="false">New 8 Models</button>
+        <button class="filter-btn" data-filter="MYTHIC" aria-pressed="false">Mythic (2)</button>
+        <button class="filter-btn" data-filter="LEGENDARY" aria-pressed="false">Legendary (4)</button>
+        <button class="filter-btn" data-filter="EPIC" aria-pressed="false">Epic (7)</button>
+        <button class="filter-btn" data-filter="RARE" aria-pressed="false">Rare (5)</button>
+        <button class="filter-btn" data-filter="COMMON" aria-pressed="false">Common (2)</button>
+      </nav>
+    </header>
+
+    <section class="stage-panel" aria-label="Interactive 3D Cannon Inspector">
+      <div class="viewport-wrap">
+        <canvas id="hero-canvas"></canvas>
+        <span class="viewport-hint">Drag to rotate 360° • Scroll to zoom</span>
+      </div>
+
+      <aside class="inspector-pane">
+        <div class="inspector-top">
+          <span class="tier-pill" id="insp-tier">MYTHIC • 20/20</span>
+          <h2 class="inspector-title" id="insp-name">Quantum Nova</h2>
+          <p class="inspector-desc" id="insp-desc">Dual intersecting 3D gyroscope rings orbiting an incandescent singularity core between magnetic forks.</p>
+
+          <div class="perks-box">
+            <div class="perks-label">Combat Bonus & Perks</div>
+            <div class="perks-value" id="insp-bonus">+65% DMG, +42% Fire, All Perks, +25% Crit</div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-chip">
+              <span class="stat-chip-lbl">Unlock Cost</span>
+              <span class="stat-chip-val" id="insp-cost">750 Stars</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-chip-lbl">3D Silhouette</span>
+              <span class="stat-chip-val" id="insp-sil">Quantum Gyro</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-chip-lbl">Projectile</span>
+              <span class="stat-chip-val" id="insp-bullet">Singularity Core</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-chip-lbl">Status</span>
+              <span class="stat-chip-val" id="insp-new">New Addition</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-actions">
+          <button class="action-btn primary" id="btn-test-fire">Test Fire Recoil</button>
+          <button class="action-btn active" id="btn-auto-spin">Spin: ON</button>
+          <button class="action-btn" id="btn-prev-cannon">◀ Prev</button>
+          <button class="action-btn" id="btn-next-cannon">Next ▶</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="cannon-grid" id="cannon-grid" aria-label="20 Cannons Catalog"></section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const CANNONS = [
+      { id: 'Classic', name: 'Classic', cost: 0, unlock: 'Starter Cannon', tier: 'COMMON', isNew: false, primary: 0x5D6D7E, accent: 0x85929E, dark: 0x2D3748, glow: 0xFFAA00, metal: 0.65, rough: 0.45, silhouette: 'StandardMortar', silLabel: 'Classic Mortar', bullet: 'Standard Round', bonus: 'Balanced starter cannon', desc: 'Clean lathe-turned steel barrel with warm gold emblem trim.' },
+      { id: 'Bronze', name: 'Bronze', cost: 25, unlock: 'Reach Level 3', tier: 'COMMON', isNew: false, primary: 0xCD7F32, accent: 0xDDA15E, dark: 0x8B5A2B, glow: 0xFF8C00, metal: 0.80, rough: 0.32, silhouette: 'ReinforcedBronze', silLabel: 'Reinforced Brass', bullet: 'Standard Round', bonus: '+5% DMG, +5% Fire, +10% Coins', desc: 'Double-banded burnished bronze barrel with extra collar reinforcement.' },
+      { id: 'Silver', name: 'Silver', cost: 50, unlock: 'Upgrade Fire Power LV 3', tier: 'RARE', isNew: false, primary: 0xB8C2CC, accent: 0xE2E8F0, dark: 0x64748B, glow: 0x93C5FD, metal: 0.90, rough: 0.20, silhouette: 'AeroSilver', silLabel: 'Aero Stabilizer', bullet: 'Standard Round', bonus: '+10% DMG, +15% Fire, +10% Coins', desc: 'Polished chrome-silver cannon featuring swept aero stabilizer fins.' },
+      { id: 'Gold', name: 'Gold', cost: 75, unlock: 'Blast 150 Balls', tier: 'RARE', isNew: false, primary: 0xDAA520, accent: 0xFFD700, dark: 0x8B6914, glow: 0xFFEE58, metal: 0.92, rough: 0.16, silhouette: 'RoyalCrownGold', silLabel: 'Royal Crown', bullet: 'Standard Round', bonus: '+20% DMG, +15% Fire, +15% Coins', desc: '24K royal gold cannon topped with a 6-spike muzzle crown.' },
+      { id: 'Ruby', name: 'Ruby', cost: 100, unlock: 'Reach Level 7', tier: 'RARE', isNew: false, primary: 0xC0392B, accent: 0xE74C3C, dark: 0x7B241C, glow: 0xFF4444, metal: 0.55, rough: 0.12, silhouette: 'GemCluster', silLabel: 'Ruby Gem Cluster', bullet: 'Crystal Shard', bonus: '+25% DMG, +15% Fire, Explosive', desc: 'Crimson faceted crystal fins cradling an explosive ruby front gem.' },
+      { id: 'Emerald', name: 'Emerald', cost: 125, unlock: 'Use 8 Power-Ups', tier: 'RARE', isNew: false, primary: 0x27AE60, accent: 0x2ECC71, dark: 0x1A7A42, glow: 0x44FF88, metal: 0.55, rough: 0.12, silhouette: 'GemCluster', silLabel: 'Emerald Cluster', bullet: 'Crystal Shard', bonus: '+25% DMG, +20% Fire, +25% PwrUp', desc: 'Verdant crystal prongs amplifying power-up energy duration.' },
+      { id: 'Sapphire', name: 'Sapphire', cost: 150, unlock: 'Upgrade Fire Speed LV 6', tier: 'RARE', isNew: false, primary: 0x2980B9, accent: 0x5DADE2, dark: 0x1A5276, glow: 0x44AAFF, metal: 0.60, rough: 0.10, silhouette: 'GemCluster', silLabel: 'Sapphire Cluster', bullet: 'Crystal Shard', bonus: '+30% DMG, +20% Fire, Piercing', desc: 'Deep sapphire jewel emitter firing armor-piercing crystal bolts.' },
+      { id: 'CyberNeon', name: 'Cyber Neon', cost: 175, unlock: 'Reach Level 12', tier: 'EPIC', isNew: true, primary: 0x132238, accent: 0x00F5D4, dark: 0x0A1124, glow: 0xFF007F, metal: 0.88, rough: 0.14, silhouette: 'CyberRailgun', silLabel: 'Cyber Railgun', bullet: 'Laser Bolt', bonus: '+32% DMG, +25% Fire, Pierce, +10% Crit', desc: 'Twin holographic railgun prongs, neon magenta chevron wings, & glowing light-cycle rims.' },
+      { id: 'Diamond', name: 'Diamond', cost: 200, unlock: 'Reach x8 Combo', tier: 'EPIC', isNew: false, primary: 0xD5E8F0, accent: 0xF8FAFC, dark: 0x94A3B8, glow: 0xE0F7FA, metal: 0.45, rough: 0.05, silhouette: 'DiamondPrism', silLabel: 'Diamond Prism', bullet: 'Crystal Shard', bonus: '+35% DMG, +25% Fire, Pierce+Explode', desc: 'Prismatic diamond turret with a hovering rotating crystal crown & orbital ring.' },
+      { id: 'CryoFrost', name: 'Cryo Frost', cost: 225, unlock: 'Use 18 Power-Ups', tier: 'EPIC', isNew: true, primary: 0x67E8F9, accent: 0xE0F2FE, dark: 0x0E7490, glow: 0x38BDF8, metal: 0.50, rough: 0.08, silhouette: 'CryoCrystalTower', silLabel: 'Cryo Ice Tower', bullet: 'Crystal Shard', bonus: '+30% DMG, +22% Fire, +35% PwrUp, Pierce', desc: 'Hexagonal glacial ice tower surrounded by 3 orbiting floating frost crystals.' },
+      { id: 'Platinum', name: 'Platinum', cost: 250, unlock: 'Buy 18 Upgrades', tier: 'EPIC', isNew: false, primary: 0xB8C5D4, accent: 0xE2EBF4, dark: 0x7A8FA0, glow: 0xC7D2FE, metal: 0.95, rough: 0.14, silhouette: 'TwinVanePlatinum', silLabel: 'Aerospace Vane', bullet: 'Laser Bolt', bonus: '+35% DMG, +28% Fire, +25% Coins, Pierce', desc: 'Mirror-finish platinum rail barrel with twin precision aerospace vanes.' },
+      { id: 'TeslaCoil', name: 'Tesla Coil', cost: 275, unlock: 'Defeat 2 Bosses', tier: 'EPIC', isNew: true, primary: 0xB87333, accent: 0xE2E8F0, dark: 0x4A2E1B, glow: 0x00D4FF, metal: 0.92, rough: 0.18, silhouette: 'TeslaArcTower', silLabel: 'Tesla Arc Coil', bullet: 'Plasma Orb', bonus: '+38% DMG, +30% Fire, Pierce, +12% Crit', desc: 'Copper arc tower stacked with 4 energized rings cradling a levitating plasma orb.' },
+      { id: 'Obsidian', name: 'Obsidian', cost: 300, unlock: 'Reach Level 20', tier: 'EPIC', isNew: false, primary: 0x262630, accent: 0x424254, dark: 0x111118, glow: 0xA855F7, metal: 0.72, rough: 0.16, silhouette: 'VolcanicSpiked', silLabel: 'Volcanic Spiked', bullet: 'Plasma Orb', bonus: '+40% DMG, +25% Fire, Explosive, +15% Crit', desc: 'Jagged volcanic armor ring with purple plasma magma fissures.' },
+      { id: 'MechaGatling', name: 'Mecha Gatling', cost: 350, unlock: 'Upgrade Fire Speed LV 12', tier: 'LEGENDARY', isNew: true, primary: 0x475569, accent: 0xF59E0B, dark: 0x1E293B, glow: 0xFF4500, metal: 0.90, rough: 0.22, silhouette: 'RotaryGatling', silLabel: '6-Barrel Gatling', bullet: 'Gatling Slug', bonus: '+35% DMG, +45% Fire, +25% Coins', desc: 'Armored brass 6-barrel rotary minigun cluster that spins faster with every shot.' },
+      { id: 'Phoenix', name: 'Phoenix', cost: 400, unlock: 'Blast 800 Balls', tier: 'LEGENDARY', isNew: false, primary: 0xFF6F00, accent: 0xFFAB00, dark: 0xBF360C, glow: 0xFFDD00, metal: 0.78, rough: 0.20, silhouette: 'PhoenixWinged', silLabel: 'Phoenix Wings', bullet: 'Dragon Ember', bonus: '+40% DMG, +30% Fire, +30% Coins, Auto-Revive', desc: 'Dual golden flame wings flanking an immortal solar rebirth turret.' },
+      { id: 'ShadowNinja', name: 'Shadow Ninja', cost: 450, unlock: 'Reach x14 Combo', tier: 'LEGENDARY', isNew: true, primary: 0x181826, accent: 0xDC2626, dark: 0x0B0B14, glow: 0xFF1E56, metal: 0.76, rough: 0.14, silhouette: 'NinjaTwinBlade', silLabel: 'Shinobi Blades', bullet: 'Kunai Needle', bonus: '+45% DMG, +32% Fire, Pierce, +25% Crit', desc: 'Matte carbon stealth barrel with twin katana wings, crimson visor, & shuriken wheels.' },
+      { id: 'Cosmic', name: 'Cosmic', cost: 500, unlock: 'Reach Level 30', tier: 'LEGENDARY', isNew: false, primary: 0x1A237E, accent: 0x5C6BC0, dark: 0x0D1442, glow: 0x00E5FF, metal: 0.85, rough: 0.10, silhouette: 'CosmicOrbit', silLabel: 'Cosmic Orbit', bullet: 'Plasma Orb', bonus: '+50% DMG, +35% Fire, Pierce+Explode, +20% Crit', desc: 'Deep-indigo star-forge turret orbited by dual intersecting Saturn rings.' },
+      { id: 'DragonFury', name: 'Dragon Fury', cost: 550, unlock: 'Defeat 4 Bosses', tier: 'LEGENDARY', isNew: true, primary: 0x991B1B, accent: 0xFBBF24, dark: 0x450A0A, glow: 0xFF6B00, metal: 0.84, rough: 0.16, silhouette: 'DragonWingedMaw', silLabel: 'Dragon Winged', bullet: 'Dragon Ember', bonus: '+52% DMG, +30% Fire, Explosive, +15% Crit', desc: 'Imperial crimson & burnished gold draconic cannon with sweeping dragon wings and curved horns.' },
+      { id: 'SolarAngel', name: 'Solar Angel', cost: 650, unlock: 'Buy 40 Upgrades', tier: 'MYTHIC', isNew: true, primary: 0xF1F5F9, accent: 0xFACC15, dark: 0xCBD5E1, glow: 0xFFE57F, metal: 0.88, rough: 0.10, silhouette: 'SeraphAngel', silLabel: 'Seraph Wings + Halo', bullet: 'Singularity Core', bonus: '+55% DMG, +38% Fire, Pierce+Explode, Auto-Revive', desc: 'Pearl-white & royal gold seraphim cannon crowned by double-feathered wings and a floating halo.' },
+      { id: 'QuantumNova', name: 'Quantum Nova', cost: 750, unlock: 'Reach Level 45', tier: 'MYTHIC', isNew: true, primary: 0x1E1B4B, accent: 0xFDE047, dark: 0x09081C, glow: 0xE879F9, metal: 0.92, rough: 0.08, silhouette: 'QuantumGyro', silLabel: 'Quantum Gyro', bullet: 'Singularity Core', bonus: '+65% DMG, +42% Fire, All Perks, +25% Crit', desc: 'Ultimate void-gold singularity launcher with dual spinning 3D gyroscope rings around a plasma orb.' }
+    ];
+
+    // Setup Main Three.js Renderer
+    const canvas = document.getElementById('hero-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1224);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.9;
+
+    const camera = new THREE.PerspectiveCamera(38, 16 / 10, 0.1, 80);
+    camera.position.set(2.4, 2.0, 3.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.72, 0);
+    controls.minDistance = 2.0;
+    controls.maxDistance = 6.2;
+
+    scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.9));
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.5);
+    keyLight.position.set(4.5, 8.5, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.35);
+    rimLight.position.set(-5.0, 3.5, -4.5);
+    scene.add(rimLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(6.5, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.25 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.45;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Geometry Builders matching Cannon3DController.cs
+    function makeLatheBarrel(profilePts, segs = 28) {
+      const pts = profilePts.map(([r, y]) => new THREE.Vector2(r, y));
+      const geo = new THREE.LatheGeometry(pts, segs);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const latheStdGeo = makeLatheBarrel([
+      [0.01, 0.00], [0.42, 0.03], [0.49, 0.16], [0.47, 0.36],
+      [0.39, 0.58], [0.33, 0.84], [0.31, 1.04], [0.39, 1.14],
+      [0.39, 1.26], [0.28, 1.28], [0.22, 1.12]
+    ], 32);
+
+    const latheRailGeo = makeLatheBarrel([
+      [0.01, 0.00], [0.46, 0.04], [0.42, 0.24], [0.32, 0.36],
+      [0.35, 0.56], [0.28, 0.72], [0.27, 1.06], [0.34, 1.18],
+      [0.31, 1.32], [0.22, 1.34], [0.18, 1.14]
+    ], 24);
+
+    function makeWingGeo() {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, -0.06);
+      shape.lineTo(0, 0.22);
+      shape.lineTo(0.58, 0.54);
+      shape.lineTo(0.32, 0.02);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 });
+      geo.translate(0, 0, -0.03);
+      return geo;
+    }
+    const wingGeo = makeWingGeo();
+
+    function makeHornGeo() {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, 0.0, 0),
+        new THREE.Vector3(0.08, 0.22, 0),
+        new THREE.Vector3(0.22, 0.46, 0),
+        new THREE.Vector3(0.18, 0.74, 0),
+        new THREE.Vector3(0.04, 0.96, 0)
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 14, 0.09, 10, false);
+      return geo;
+    }
+    const hornGeo = makeHornGeo();
+
+    const hexPrismGeo = new THREE.CylinderGeometry(0.36, 0.48, 0.9, 6);
+    const crystalGemGeo = new THREE.OctahedronGeometry(0.2, 0);
+    const torusGeo = new THREE.TorusGeometry(1.0, 0.085, 14, 32);
+    const thinTorusGeo = new THREE.TorusGeometry(1.0, 0.055, 12, 32);
+    const coneSpikeGeo = new THREE.ConeGeometry(0.12, 0.32, 8);
+
+    function buildCannonMesh(spec) {
+      const root = new THREE.Group();
+      const anim = { rotary: null, ringA: null, ringB: null, core: null, coreBaseY: 0, wingL: null, wingR: null, barrelGroup: null };
+
+      const primaryMat = new THREE.MeshStandardMaterial({ color: spec.primary, metalness: spec.metal, roughness: spec.rough });
+      const accentMat  = new THREE.MeshStandardMaterial({ color: spec.accent, metalness: Math.min(1, spec.metal + 0.1), roughness: Math.max(0.05, spec.rough - 0.06) });
+      const darkMat    = new THREE.MeshStandardMaterial({ color: spec.dark, metalness: 0.48, roughness: 0.45 });
+      const rubberMat  = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.08, roughness: 0.78 });
+      const glowMat    = new THREE.MeshStandardMaterial({ color: spec.glow, emissive: spec.glow, emissiveIntensity: 1.9, metalness: 0.15, roughness: 0.12 });
+
+      const add = (geo, mat, parent, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(...pos);
+        m.rotation.set(THREE.MathUtils.degToRad(rot[0]), THREE.MathUtils.degToRad(rot[1]), THREE.MathUtils.degToRad(rot[2]));
+        m.scale.set(...scale);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      };
+
+      const neonRim = ['CyberRailgun', 'QuantumGyro', 'NinjaTwinBlade'].includes(spec.silhouette);
+      const tank = ['RotaryGatling', 'VolcanicSpiked'].includes(spec.silhouette);
+
+      // Axle + Wheels + Chassis
+      add(new THREE.CylinderGeometry(0.07, 0.07, 1.44, 16), darkMat, root, [0, 0, 0], [0, 0, 90]);
+      [-0.66, 0.66].forEach(wx => {
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0, 0);
+        root.add(wg);
+        add(torusGeo, rubberMat, wg, [0, 0, 0], [0, 90, 0], [0.35, 0.35, 0.95]);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          add(new THREE.BoxGeometry(0.20, 0.055, 0.075), rubberMat, wg, [0, Math.sin(a) * 0.41, Math.cos(a) * 0.41], [-i * 30, 0, 0]);
+        }
+        add(torusGeo, neonRim ? glowMat : accentMat, wg, [0, 0, 0], [0, 90, 0], [0.25, 0.25, 0.25]);
+        add(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 16), accentMat, wg, [0, 0, 0], [0, 0, 90]);
+        add(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14), glowMat, wg, [Math.sign(wx) * 0.115, 0, 0], [0, 0, 90]);
+        for (let s = 0; s < 3; s++) {
+          add(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 8), accentMat, wg, [0, 0, 0], [s * 60, 0, 0]);
+        }
+      });
+
+      const cw = tank ? 1.02 : 0.92;
+      add(new THREE.BoxGeometry(cw, 0.42, 0.76), darkMat, root, [0, 0.22, 0]);
+      [-1, 1].forEach(side => {
+        add(new THREE.CapsuleGeometry(0.09, 0.24, 6, 12), accentMat, root, [side * cw * 0.48, 0.44, 0], [0, 0, side * 14]);
+        add(new THREE.CapsuleGeometry(0.03, 0.16, 4, 10), glowMat, root, [side * cw * 0.54, 0.44, 0], [0, 0, side * 14]);
+      });
+
+      const bg = new THREE.Group();
+      bg.position.set(0, 0.28, 0);
+      root.add(bg);
+      anim.barrelGroup = bg;
+
+      const addWings = (xStart, sc, m1, m2, doubleFeathered = false) => {
+        [-1, 1].forEach(side => {
+          const p = new THREE.Group();
+          p.position.set(side * xStart, 0.48, 0.12);
+          p.rotation.y = side < 0 ? Math.PI : 0;
+          bg.add(p);
+          add(wingGeo, m1, p, [0, 0, 0], [0, 0, 0], sc);
+          add(wingGeo, m2, p, [0.05, -0.14, -0.02], [0, 0, -18], sc.map(v => v * 0.72));
+          if (doubleFeathered) {
+            add(wingGeo, m2, p, [-0.02, 0.14, 0.02], [0, 0, 14], sc.map(v => v * 0.85));
+          }
+          if (side < 0) anim.wingL = p;
+          else anim.wingR = p;
+        });
+      };
+
+      const addSpikes = (count, yPos, rad, sc, mat) => {
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * 360;
+          const ar = THREE.MathUtils.degToRad(a);
+          add(coneSpikeGeo, mat, bg, [Math.cos(ar) * rad, yPos, Math.sin(ar) * rad], [Math.sin(ar) * 24, 0, -Math.cos(ar) * 24], [sc, sc, sc]);
+        }
+      };
+
+      switch (spec.silhouette) {
+        case 'StandardMortar':
+        case 'ReinforcedBronze':
+        case 'AeroSilver':
+        case 'RoyalCrownGold': {
+          add(latheStdGeo, primaryMat, bg);
+          add(torusGeo, accentMat, bg, [0, 0.26, 0], [90, 0, 0], [0.46, 0.46, 0.46]);
+          add(crystalGemGeo, spec.silhouette === 'RoyalCrownGold' ? glowMat : accentMat, bg, [0, 0.28, -0.46], [0, 0, 0], [0.4, 0.5, 0.2]);
+          add(torusGeo, glowMat, bg, [0, 0.66, 0], [90, 0, 0], [0.36, 0.36, 0.36]);
+          add(torusGeo, accentMat, bg, [0, 1.20, 0], [90, 0, 0], [0.38, 0.38, 0.38]);
+          add(new THREE.SphereGeometry(0.21, 16, 12), glowMat, bg, [0, 1.15, 0], [0, 0, 0], [1, 0.45, 1]);
+          if (spec.silhouette === 'ReinforcedBronze') add(torusGeo, accentMat, bg, [0, 0.90, 0], [90, 0, 0], [0.34, 0.34, 0.34]);
+          if (spec.silhouette === 'AeroSilver') addWings(0.44, [0.55, 0.65, 1], accentMat, glowMat);
+          if (spec.silhouette === 'RoyalCrownGold') addSpikes(6, 1.24, 0.36, 0.9, accentMat);
+          break;
+        }
+        case 'GemCluster':
+        case 'DiamondPrism': {
+          add(latheStdGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [0.96, 1.04, 0.96]);
+          for (let i = 0; i < 4; i++) {
+            const a = i * 90 + 45;
+            const r = THREE.MathUtils.degToRad(a);
+            add(hexPrismGeo, glowMat, bg, [Math.cos(r) * 0.44, 0.52, Math.sin(r) * 0.44], [0, -a, -12], [0.18, 0.58, 0.18]);
+          }
+          add(crystalGemGeo, glowMat, bg, [0, 0.36, -0.48], [0, 45, 0], [0.65, 0.8, 0.45]);
+          add(torusGeo, accentMat, bg, [0, 1.24, 0], [90, 0, 0], [0.37, 0.37, 0.37]);
+          if (spec.silhouette === 'DiamondPrism') {
+            anim.coreBaseY = 1.48;
+            anim.core = add(crystalGemGeo, glowMat, bg, [0, 1.48, 0], [0, 0, 0], [0.65, 0.78, 0.65]);
+            anim.ringA = add(thinTorusGeo, accentMat, bg, [0, 0.92, 0], [72, 0, 15], [0.58, 0.58, 0.58]);
+          }
+          break;
+        }
+        case 'TwinVanePlatinum': {
+          add(latheRailGeo, primaryMat, bg);
+          addWings(0.48, [0.65, 0.8, 1], accentMat, glowMat);
+          add(torusGeo, accentMat, bg, [0, 1.24, 0], [90, 0, 0], [0.35, 0.35, 0.35]);
+          add(torusGeo, glowMat, bg, [0, 0.64, 0], [90, 0, 0], [0.39, 0.39, 0.39]);
+          break;
+        }
+        case 'VolcanicSpiked': {
+          add(latheStdGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [1.06, 1, 1.06]);
+          addSpikes(8, 0.38, 0.50, 1.2, glowMat);
+          addSpikes(6, 1.22, 0.38, 0.9, accentMat);
+          add(torusGeo, glowMat, bg, [0, 0.72, 0], [90, 0, 0], [0.38, 0.38, 0.38]);
+          break;
+        }
+        case 'PhoenixWinged': {
+          add(latheStdGeo, primaryMat, bg);
+          add(torusGeo, glowMat, bg, [0, 1.22, 0], [90, 0, 0], [0.39, 0.39, 0.39]);
+          addWings(0.44, [1.15, 1.15, 1.0], accentMat, glowMat);
+          break;
+        }
+        case 'CosmicOrbit': {
+          add(latheRailGeo, primaryMat, bg);
+          add(new THREE.SphereGeometry(0.17, 16, 12), glowMat, bg, [0, 1.36, 0]);
+          anim.ringA = add(thinTorusGeo, glowMat, bg, [0, 0.80, 0], [68, 0, 20], [0.68, 0.68, 0.68]);
+          anim.ringB = add(thinTorusGeo, accentMat, bg, [0, 0.80, 0], [-68, 45, -20], [0.56, 0.56, 0.56]);
+          break;
+        }
+        case 'CyberRailgun': {
+          add(latheRailGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [0.75, 1.04, 0.75]);
+          [-1, 1].forEach(side => {
+            add(new THREE.BoxGeometry(0.11, 1.18, 0.24), accentMat, bg, [side * 0.34, 0.78, 0]);
+            add(new THREE.BoxGeometry(0.04, 1.10, 0.12), glowMat, bg, [side * 0.41, 0.82, 0]);
+          });
+          add(torusGeo, glowMat, bg, [0, 0.46, 0], [90, 0, 0], [0.44, 0.44, 0.44]);
+          addWings(0.38, [0.95, 0.85, 1], accentMat, glowMat);
+          break;
+        }
+        case 'CryoCrystalTower': {
+          add(hexPrismGeo, primaryMat, bg, [0, 0.56, 0], [0, 0, 0], [0.85, 1.35, 0.85]);
+          add(hexPrismGeo, accentMat, bg, [0, 0.98, 0], [0, 30, 0], [0.60, 0.75, 0.60]);
+          for (let i = 0; i < 4; i++) {
+            const a = i * 90;
+            const r = THREE.MathUtils.degToRad(a);
+            add(hexPrismGeo, glowMat, bg, [Math.cos(r) * 0.44, 0.45, Math.sin(r) * 0.44], [Math.sin(r) * 18, 0, -Math.cos(r) * 18], [0.22, 0.6, 0.22]);
+          }
+          const orbit = new THREE.Group();
+          orbit.position.set(0, 1.32, 0);
+          bg.add(orbit);
+          anim.ringA = orbit;
+          for (let i = 0; i < 3; i++) {
+            const r = THREE.MathUtils.degToRad(i * 120);
+            add(crystalGemGeo, glowMat, orbit, [Math.cos(r) * 0.42, 0, Math.sin(r) * 0.42], [0, 0, 0], [0.55, 0.8, 0.55]);
+          }
+          break;
+        }
+        case 'TeslaArcTower': {
+          add(latheRailGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [0.84, 1.06, 0.84]);
+          [0.34, 0.60, 0.84, 1.06].forEach((y, i) => {
+            add(torusGeo, i % 2 === 0 ? accentMat : glowMat, bg, [0, y, 0], [90, 0, 0], [0.48 - i * 0.035, 0.48 - i * 0.035, 0.48 - i * 0.035]);
+          });
+          for (let i = 0; i < 3; i++) {
+            const p = new THREE.Group();
+            p.position.set(0, 1.02, 0);
+            p.rotation.y = THREE.MathUtils.degToRad(i * 120);
+            bg.add(p);
+            add(hornGeo, accentMat, p, [0.20, 0, 0], [0, 0, -8], [0.45, 0.45, 0.45]);
+          }
+          anim.coreBaseY = 1.38;
+          anim.core = add(new THREE.SphereGeometry(0.18, 20, 14), glowMat, bg, [0, 1.38, 0]);
+          break;
+        }
+        case 'RotaryGatling': {
+          add(new THREE.CylinderGeometry(0.38, 0.40, 0.48, 20), primaryMat, bg, [0, 0.24, 0]);
+          add(torusGeo, accentMat, bg, [0, 0.36, 0], [90, 0, 0], [0.42, 0.42, 0.42]);
+          const rot = new THREE.Group();
+          rot.position.set(0, 0.38, 0);
+          bg.add(rot);
+          anim.rotary = rot;
+          for (let i = 0; i < 6; i++) {
+            const r = THREE.MathUtils.degToRad(i * 60);
+            const bx = Math.cos(r) * 0.23, bz = Math.sin(r) * 0.23;
+            add(new THREE.CylinderGeometry(0.055, 0.055, 0.96, 12), accentMat, rot, [bx, 0.48, bz]);
+            add(new THREE.CylinderGeometry(0.062, 0.062, 0.08, 12), glowMat, rot, [bx, 0.96, bz]);
+          }
+          add(new THREE.CylinderGeometry(0.08, 0.08, 0.96, 12), darkMat, rot, [0, 0.48, 0]);
+          add(torusGeo, primaryMat, rot, [0, 0.54, 0], [90, 0, 0], [0.33, 0.33, 0.33]);
+          add(torusGeo, accentMat, rot, [0, 0.90, 0], [90, 0, 0], [0.33, 0.33, 0.33]);
+          break;
+        }
+        case 'NinjaTwinBlade': {
+          add(latheRailGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [0.92, 1.02, 0.92]);
+          add(new THREE.BoxGeometry(0.42, 0.07, 0.08), glowMat, bg, [0, 0.52, -0.34]);
+          add(torusGeo, accentMat, bg, [0, 1.18, 0], [90, 0, 0], [0.33, 0.33, 0.33]);
+          addWings(0.42, [0.95, 1.38, 0.85], accentMat, glowMat);
+          addSpikes(4, 1.16, 0.32, 0.85, glowMat);
+          break;
+        }
+        case 'DragonWingedMaw': {
+          add(latheStdGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [1.06, 1.06, 1.06]);
+          add(torusGeo, accentMat, bg, [0, 1.24, 0], [90, 0, 0], [0.41, 0.41, 0.41]);
+          add(new THREE.SphereGeometry(0.22, 16, 12), glowMat, bg, [0, 1.20, 0], [0, 0, 0], [1, 0.55, 1]);
+          [-1, 1].forEach(side => {
+            add(hornGeo, accentMat, bg, [side * 0.28, 1.10, 0.04], [12, side < 0 ? 180 : 0, 0], [0.7, 0.58, 0.7]);
+          });
+          addWings(0.46, [1.22, 1.26, 1.0], primaryMat, accentMat);
+          break;
+        }
+        case 'SeraphAngel': {
+          add(latheStdGeo, primaryMat, bg);
+          add(torusGeo, accentMat, bg, [0, 1.20, 0], [90, 0, 0], [0.39, 0.39, 0.39]);
+          addWings(0.42, [1.25, 1.28, 1.0], primaryMat, accentMat, true);
+          anim.ringA = add(thinTorusGeo, accentMat, bg, [0, 1.48, 0], [84, 0, 0], [0.54, 0.54, 0.54]);
+          anim.coreBaseY = 1.24;
+          anim.core = add(new THREE.SphereGeometry(0.20, 16, 12), glowMat, bg, [0, 1.24, 0]);
+          break;
+        }
+        case 'QuantumGyro': {
+          add(latheRailGeo, primaryMat, bg, [0, 0, 0], [0, 0, 0], [1.0, 0.62, 1.0]);
+          [-1, 1].forEach(side => {
+            add(hornGeo, accentMat, bg, [side * 0.30, 0.52, 0], [0, side < 0 ? 180 : 0, 0], [0.75, 0.82, 0.75]);
+          });
+          anim.coreBaseY = 1.12;
+          anim.core = add(new THREE.SphereGeometry(0.22, 20, 14), glowMat, bg, [0, 1.12, 0]);
+          anim.ringA = add(thinTorusGeo, glowMat, bg, [0, 1.12, 0], [65, 0, 18], [0.62, 0.62, 0.62]);
+          anim.ringB = add(thinTorusGeo, accentMat, bg, [0, 1.12, 0], [-65, 35, -22], [0.50, 0.50, 0.50]);
+          break;
+        }
+      }
+
+      return { root, anim };
+    }
+
+    // Generate crisp real-3D thumbnails using offscreen renderer
+    function renderThumbnails() {
+      const w = 360, h = 270;
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = w; offCanvas.height = h;
+      const thumbRenderer = new THREE.WebGLRenderer({ canvas: offCanvas, antialias: true, alpha: true });
+      thumbRenderer.setSize(w, h, false);
+      thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      thumbRenderer.toneMappingExposure = 1.18;
+      thumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const tScene = new THREE.Scene();
+      const tPmrem = new THREE.PMREMGenerator(thumbRenderer);
+      tScene.environment = tPmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      tScene.environmentIntensity = 0.9;
+      tScene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.95));
+      const dl = new THREE.DirectionalLight(0xfffbeb, 2.4);
+      dl.position.set(4, 8, 5);
+      tScene.add(dl);
+      const rl = new THREE.DirectionalLight(0x38bdf8, 1.2);
+      rl.position.set(-5, 3, -4);
+      tScene.add(rl);
+
+      const tCam = new THREE.PerspectiveCamera(36, w / h, 0.1, 40);
+      tCam.position.set(1.9, 1.65, 2.65);
+      tCam.lookAt(0, 0.72, 0);
+
+      const urls = {};
+      CANNONS.forEach(spec => {
+        const built = buildCannonMesh(spec);
+        built.root.rotation.y = -0.35;
+        tScene.add(built.root);
+        thumbRenderer.render(tScene, tCam);
+        urls[spec.id] = offCanvas.toDataURL('image/png');
+        tScene.remove(built.root);
+      });
+
+      tPmrem.dispose();
+      thumbRenderer.dispose();
+      return urls;
+    }
+
+    const thumbs = renderThumbnails();
+    const grid = document.getElementById('cannon-grid');
+
+    function tierClass(tier) {
+      return `rarity-${tier.toLowerCase()}`;
+    }
+
+    CANNONS.forEach((spec, idx) => {
+      const card = document.createElement('article');
+      card.className = `cannon-card${spec.isNew ? ' is-new' : ''}`;
+      card.dataset.id = spec.id;
+      card.dataset.tier = spec.tier;
+      card.dataset.isNew = String(spec.isNew);
+
+      const img = document.createElement('img');
+      img.className = 'card-thumb';
+      img.src = thumbs[spec.id];
+      img.alt = `${spec.name} 3D cannon preview`;
+      card.appendChild(img);
+
+      const header = document.createElement('header');
+      header.className = 'card-header';
+      header.innerHTML = `
+        <div class="card-meta-row">
+          <span class="${tierClass(spec.tier)}">${spec.tier}</span>
+          <span style="color:var(--muted)">#${idx + 1}/20</span>
+        </div>
+        <h3 class="card-title">${spec.name}</h3>
+      `;
+      card.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+      body.innerHTML = `
+        <p>${spec.desc}</p>
+        <p class="card-bonus">${spec.bonus}</p>
+      `;
+      card.appendChild(body);
+
+      const footer = document.createElement('footer');
+      footer.className = 'card-footer';
+      const costText = spec.cost === 0 ? 'FREE STARTER' : `${spec.unlock}`;
+      footer.innerHTML = `
+        <span class="cost-tag">${costText}</span>
+        <button type="button" class="inspect-btn">Inspect 3D</button>
+      `;
+      footer.querySelector('.inspect-btn').addEventListener('click', () => selectCannon(idx, true));
+      card.appendChild(footer);
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        selectCannon(idx, false);
+      });
+
+      grid.appendChild(card);
+    });
+
+    // Hero Interactive Stage State
+    let selectedIdx = 19; // Start on Quantum Nova!
+    let activeModel = null;
+    let autoSpin = true;
+    let recoilVal = 0;
+
+    function selectCannon(idx, scrollToStage = false) {
+      selectedIdx = (idx + CANNONS.length) % CANNONS.length;
+      const spec = CANNONS[selectedIdx];
+
+      if (activeModel) scene.remove(activeModel.root);
+      activeModel = buildCannonMesh(spec);
+      scene.add(activeModel.root);
+
+      document.getElementById('insp-tier').textContent = `${spec.tier} • ${selectedIdx + 1}/20`;
+      document.getElementById('insp-tier').className = `tier-pill ${tierClass(spec.tier)}`;
+      document.getElementById('insp-name').textContent = spec.name;
+      document.getElementById('insp-desc').textContent = spec.desc;
+      document.getElementById('insp-bonus').textContent = spec.bonus;
+      document.getElementById('insp-cost').textContent = spec.cost === 0 ? 'Free Starter' : `${spec.unlock} (or ${spec.cost}★)`;
+      document.getElementById('insp-sil').textContent = spec.silLabel;
+      document.getElementById('insp-bullet').textContent = spec.bullet;
+      document.getElementById('insp-new').textContent = spec.isNew ? 'Brand New 3D' : 'Upgraded 3D';
+
+      document.querySelectorAll('.cannon-card').forEach(el => {
+        el.classList.toggle('is-selected', el.dataset.id === spec.id);
+      });
+
+      if (scrollToStage) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    // Filter Toolbar
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        document.querySelectorAll('.cannon-card').forEach(card => {
+          let show = true;
+          if (filter === 'new') show = card.dataset.isNew === 'true';
+          else if (filter !== 'all') show = card.dataset.tier === filter;
+          card.hidden = !show;
+        });
+      });
+    });
+
+    document.getElementById('btn-test-fire').addEventListener('click', () => {
+      recoilVal = 0.22;
+    });
+
+    const spinBtn = document.getElementById('btn-auto-spin');
+    spinBtn.addEventListener('click', () => {
+      autoSpin = !autoSpin;
+      spinBtn.classList.toggle('active', autoSpin);
+      spinBtn.textContent = autoSpin ? 'Spin: ON' : 'Spin: OFF';
+    });
+
+    document.getElementById('btn-prev-cannon').addEventListener('click', () => selectCannon(selectedIdx - 1));
+    document.getElementById('btn-next-cannon').addEventListener('click', () => selectCannon(selectedIdx + 1));
+
+    // Resize Hero Viewport cleanly
+    function syncViewport() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        renderer.setSize(rect.width, rect.height, false);
+        camera.aspect = rect.width / rect.height;
+        camera.updateProjectionMatrix();
+      }
+    }
+    new ResizeObserver(syncViewport).observe(canvas.parentElement);
+
+    // Initialize with Quantum Nova (or URL ?cannon= param)
+    selectCannon(19);
+    syncViewport();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (activeModel) {
+        if (autoSpin) activeModel.root.rotation.y += dt * 0.55;
+        const a = activeModel.anim;
+        if (a.rotary) a.rotary.rotation.y += dt * (3.5 + recoilVal * 40);
+        if (a.ringA) {
+          a.ringA.rotation.x += dt * 0.45;
+          a.ringA.rotation.y += dt * 1.4;
+        }
+        if (a.ringB) {
+          a.ringB.rotation.x -= dt * 0.6;
+          a.ringB.rotation.y -= dt * 1.6;
+        }
+        if (a.core) {
+          a.core.position.y = a.coreBaseY + Math.sin(elapsed * 3.6) * 0.045;
+          a.core.rotation.y += dt * 1.3;
+        }
+        if (a.wingL && a.wingR) {
+          const flap = THREE.MathUtils.degToRad(Math.sin(elapsed * 3.2) * 6.5 + recoilVal * 45);
+          a.wingL.rotation.z = flap;
+          a.wingR.rotation.z = flap;
+        }
+        if (a.barrelGroup) {
+          recoilVal = THREE.MathUtils.lerp(recoilVal, 0, 14 * dt);
+          a.barrelGroup.position.y = 0.28 - recoilVal;
+          const stretch = 1 + recoilVal * 0.55;
+          const squash = Math.max(0.75, 1 - recoilVal * 0.42);
+          a.barrelGroup.scale.set(stretch, squash, stretch);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

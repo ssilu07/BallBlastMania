@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BallBlastMania.Data
@@ -58,15 +59,115 @@ namespace BallBlastMania.Data
             return PlayerPrefs.GetInt($"bb_cannon_unlocked_{cannon}", 0) == 1;
         }
 
+        public static void ForceUnlockCannon(CannonType cannon)
+        {
+            if (IsCannonUnlocked(cannon)) return;
+            PlayerPrefs.SetInt($"bb_cannon_unlocked_{cannon}", 1);
+            PlayerPrefs.Save();
+        }
+
         public static bool UnlockCannon(CannonType cannon)
         {
             if (IsCannonUnlocked(cannon)) return true;
+            var (_, _, conditionMet) = GetUnlockProgress(cannon);
+            if (conditionMet)
+            {
+                ForceUnlockCannon(cannon);
+                return true;
+            }
             var spec = CannonDatabase.Get(cannon);
             if (TotalStars < spec.StarCost) return false;
             TotalStars -= spec.StarCost;
             PlayerPrefs.SetInt($"bb_cannon_unlocked_{cannon}", 1);
             PlayerPrefs.Save();
             return true;
+        }
+
+        // =========================================================================
+        // CAREER / ACHIEVEMENT / UPGRADE MILESTONE TRACKING FOR CANNON UNLOCKS
+        // =========================================================================
+        public static int TotalBallsBlasted
+        {
+            get => PlayerPrefs.GetInt("bb_stat_balls_blasted", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_balls_blasted", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+        public static void AddBallsBlasted(int count) { if (count > 0) TotalBallsBlasted += count; }
+
+        public static int BestComboAchieved
+        {
+            get => PlayerPrefs.GetInt("bb_stat_best_combo", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_best_combo", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+        public static void RecordCombo(int combo) { if (combo > BestComboAchieved) BestComboAchieved = combo; }
+
+        public static int BossesDefeated
+        {
+            get => PlayerPrefs.GetInt("bb_stat_bosses_defeated", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_bosses_defeated", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+        public static void AddBossDefeated() => BossesDefeated += 1;
+
+        public static int PowerUpsUsed
+        {
+            get => PlayerPrefs.GetInt("bb_stat_powerups_used", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_powerups_used", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+        public static void AddPowerUpUsed() => PowerUpsUsed += 1;
+
+        public static int TotalUpgradesPurchased
+        {
+            get => PlayerPrefs.GetInt("bb_stat_total_upgrades", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_total_upgrades", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int MaxDpsUpgradeLevel
+        {
+            get => PlayerPrefs.GetInt("bb_stat_max_dps", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_max_dps", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int MaxFireRateUpgradeLevel
+        {
+            get => PlayerPrefs.GetInt("bb_stat_max_fire", 0);
+            private set { PlayerPrefs.SetInt("bb_stat_max_fire", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static (int current, int target, bool met) GetUnlockProgress(CannonType cannon)
+        {
+            var spec = CannonDatabase.Get(cannon);
+            int target = Mathf.Max(0, spec.UnlockTarget);
+            int current = spec.UnlockType switch
+            {
+                CannonUnlockType.FreeStarter => 1,
+                CannonUnlockType.ReachLevel => CurrentLevel,
+                CannonUnlockType.TotalBallsBlasted => TotalBallsBlasted,
+                CannonUnlockType.MaxComboAchieved => BestComboAchieved,
+                CannonUnlockType.BossesDefeated => BossesDefeated,
+                CannonUnlockType.UpgradeDpsLevel => Mathf.Max(MaxDpsUpgradeLevel, GetCannonUpgrades(SelectedCannon).DpsLevel),
+                CannonUnlockType.UpgradeFireRate => Mathf.Max(MaxFireRateUpgradeLevel, GetCannonUpgrades(SelectedCannon).FireRateLevel),
+                CannonUnlockType.TotalUpgrades => TotalUpgradesPurchased,
+                CannonUnlockType.PowerUpsCollected => PowerUpsUsed,
+                _ => 0
+            };
+            bool met = spec.UnlockType == CannonUnlockType.FreeStarter || current >= target;
+            return (Mathf.Min(current, Mathf.Max(1, target)), target, met);
+        }
+
+        public static List<CannonType> CheckAndAutoUnlockCannons()
+        {
+            var newlyUnlocked = new List<CannonType>();
+            foreach (var ct in CannonDatabase.AllCannons)
+            {
+                if (IsCannonUnlocked(ct)) continue;
+                var (_, _, met) = GetUnlockProgress(ct);
+                if (met)
+                {
+                    PlayerPrefs.SetInt($"bb_cannon_unlocked_{ct}", 1);
+                    newlyUnlocked.Add(ct);
+                }
+            }
+            if (newlyUnlocked.Count > 0) PlayerPrefs.Save();
+            return newlyUnlocked;
         }
 
         public static CannonUpgrades GetCannonUpgrades(CannonType cannon)
@@ -102,6 +203,9 @@ namespace BallBlastMania.Data
             if (!cost.HasValue || !SpendCoins(cost.Value)) return false;
             updated = updated.WithUpgrade(cat);
             SaveCannonUpgrades(cannon, updated);
+            TotalUpgradesPurchased += 1;
+            if (updated.DpsLevel > MaxDpsUpgradeLevel) MaxDpsUpgradeLevel = updated.DpsLevel;
+            if (updated.FireRateLevel > MaxFireRateUpgradeLevel) MaxFireRateUpgradeLevel = updated.FireRateLevel;
             return true;
         }
 

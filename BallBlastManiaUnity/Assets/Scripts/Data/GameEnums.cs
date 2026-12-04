@@ -65,7 +65,62 @@ namespace BallBlastMania.Data
         Platinum,
         Obsidian,
         Phoenix,
-        Cosmic
+        Cosmic,
+        CyberNeon,
+        CryoFrost,
+        TeslaCoil,
+        MechaGatling,
+        ShadowNinja,
+        DragonFury,
+        SolarAngel,
+        QuantumNova
+    }
+
+    public enum CannonSilhouette
+    {
+        StandardMortar,
+        ReinforcedBronze,
+        AeroSilver,
+        RoyalCrownGold,
+        GemCluster,
+        DiamondPrism,
+        TwinVanePlatinum,
+        VolcanicSpiked,
+        PhoenixWinged,
+        CosmicOrbit,
+        CyberRailgun,
+        CryoCrystalTower,
+        TeslaArcTower,
+        RotaryGatling,
+        NinjaTwinBlade,
+        DragonWingedMaw,
+        SeraphAngel,
+        QuantumGyro
+    }
+
+    public enum BulletVisualStyle
+    {
+        Standard,
+        CrystalShard,
+        LaserBolt,
+        PlasmaOrb,
+        GatlingSlug,
+        KunaiNeedle,
+        DragonEmber,
+        SingularityCore
+    }
+
+    public enum CannonUnlockType
+    {
+        FreeStarter,
+        ReachLevel,
+        TotalBallsBlasted,
+        MaxComboAchieved,
+        BossesDefeated,
+        UpgradeDpsLevel,
+        UpgradeFireRate,
+        TotalUpgrades,
+        PowerUpsCollected
     }
 
     public enum PowerUpType
@@ -104,7 +159,22 @@ namespace BallBlastMania.Data
         BombChain,
         PendulumSwing,
         ShieldGates,
-        PinataBonus
+        PinataBonus,
+        MultiplierGates,
+        DominoBarrels,
+        PortalRicochet,
+        CrystalPyramid,
+        PhaseBoss
+    }
+
+    public enum MidRunPerk
+    {
+        RicochetWalls,
+        LightningChain,
+        DoubleStream,
+        CritOverdrive,
+        FrostRounds,
+        ExplosiveShells
     }
 
     public enum FormationType

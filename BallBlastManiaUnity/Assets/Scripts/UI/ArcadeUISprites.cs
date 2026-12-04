@@ -106,7 +106,76 @@ namespace BallBlastMania.UI
         }
 
         public static Sprite GetPill(string key, Color topColor, Color bottomColor, Color borderColor)
-            => GetNeonCard(key, topColor, bottomColor, borderColor, radius: 52);
+            => GetNeonCard(key, topColor, bottomColor, borderColor, radius: 46);
+
+        public static Sprite GetStageRibbon(string key, Color leftColor, Color rightColor, Color borderColor, Color lipColor)
+        {
+            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
+
+            const int w = 128, h = 128, r = 46, lipH = 8;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float distOuter = RoundedRectSDF(x, y, w, h, r);
+                    float alphaOuter = Mathf.Clamp01(0.5f - distOuter);
+                    if (alphaOuter <= 0.001f) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    float distFace = RoundedRectSDF(x, y - lipH, w, h - lipH, r - 2);
+                    bool inFace = distFace < 0f && y >= lipH;
+                    Color col;
+                    if (inFace)
+                    {
+                        col = Color.Lerp(leftColor, rightColor, nx);
+                        if (ny > 0.6f) col = Color.Lerp(col, Color.white, 0.14f);
+                        if (distFace > -3.2f) col = Color.Lerp(col, borderColor, 0.85f);
+                    }
+                    else
+                    {
+                        col = lipColor;
+                    }
+                    col.a = alphaOuter;
+                    tex.SetPixel(x, y, col);
+                }
+            }
+
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(r + 4, r + lipH + 4, r + 4, r + 4));
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite GetCyanStarIcon()
+        {
+            if (Cache.TryGetValue("Icon_CyanStar", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new(s * 0.5f, s * 0.5f);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                Vector2 p = new(x - c.x, y - c.y);
+                float ang = Mathf.Atan2(p.y, p.x) - Mathf.PI * 0.5f;
+                float seg = Mathf.PI * 2f / 5f;
+                float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
+                float starR = Mathf.Lerp(27f, 11.5f, Mathf.Abs(a) / (seg * 0.5f));
+                float d = p.magnitude;
+                if (d > starR + 3.5f) { tex.SetPixel(x, y, Color.clear); continue; }
+                Color fill = Color.Lerp(new Color(0f, 0.72f, 1f), new Color(0.28f, 0.96f, 1f), (float)y / s);
+                Color ink = new(0.03f, 0.04f, 0.10f, 1f);
+                Color col = d > starR - 2.2f ? ink : fill;
+                col.a = Mathf.Clamp01((starR + 3.5f - d) * 0.9f);
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_CyanStar"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
 
         public static Sprite GetStarIcon()
         {
@@ -260,6 +329,59 @@ namespace BallBlastMania.UI
             }
             tex.Apply();
             return Cache["Icon_Blast"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetCyanBoltIcon()
+        {
+            if (Cache.TryGetValue("Icon_CyanBolt", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Color ink = new(0.03f, 0.04f, 0.10f, 1f);
+            bool IsBolt(float px, float py, float pad)
+            {
+                float nx = px / 64f, ny = py / 64f;
+                bool top = ny >= 0.43f - pad && ny <= 0.92f + pad && nx >= (0.56f - (ny - 0.44f) * 0.65f) - pad && nx <= (0.64f - (ny - 0.44f) * 0.15f) + pad;
+                bool bot = ny >= 0.08f - pad && ny <= 0.57f + pad && nx >= (0.36f + (0.56f - ny) * 0.15f) - pad && nx <= (0.68f - (0.56f - ny) * 0.65f) + pad;
+                return top || bot;
+            }
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                if (IsBolt(x, y, 0f))
+                    tex.SetPixel(x, y, Color.Lerp(new Color(0f, 0.72f, 1f), new Color(0.28f, 0.96f, 1f), y / 64f));
+                else if (IsBolt(x, y, 0.042f))
+                    tex.SetPixel(x, y, ink);
+                else
+                    tex.SetPixel(x, y, Color.clear);
+            }
+            tex.Apply();
+            return Cache["Icon_CyanBolt"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Sprite GetCoralBlastIcon()
+        {
+            if (Cache.TryGetValue("Icon_CoralBlast", out var e) && e != null) return e;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new(32, 32);
+            Color ink = new(0.03f, 0.04f, 0.10f, 1f);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                Vector2 p = new(x - c.x, y - c.y);
+                float ang = Mathf.Atan2(p.y, p.x);
+                float seg = Mathf.PI * 2f / 8f;
+                float a = Mathf.Repeat(ang + seg * 0.5f, seg) - seg * 0.5f;
+                float rMax = Mathf.Lerp(26f, 12.5f, Mathf.Abs(a) / (seg * 0.5f));
+                float d = p.magnitude;
+                if (d > rMax + 3.2f) { tex.SetPixel(x, y, Color.clear); continue; }
+                Color fill = Color.Lerp(new Color(0.95f, 0.12f, 0.36f), new Color(1f, 0.36f, 0.52f), (float)y / s);
+                Color col = d > rMax - 1.5f ? ink : fill;
+                col.a = Mathf.Clamp01(rMax + 3.2f - d);
+                tex.SetPixel(x, y, col);
+            }
+            tex.Apply();
+            return Cache["Icon_CoralBlast"] = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
         public static Sprite GetCheckIcon()

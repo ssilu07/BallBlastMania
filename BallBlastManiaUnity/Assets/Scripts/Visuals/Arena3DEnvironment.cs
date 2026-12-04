@@ -128,20 +128,20 @@ namespace BallBlastMania.Visuals
                 tone.mode.overrideState = true;
                 tone.mode.value = TonemappingMode.ACES;
 
-                // Tuned for bright daylight skies: keeps sky clean & crisp while bullets/coins still glow
+                // Crystal-clear bright daylight calibration: razor-sharp sky & balls, zero hazy bloom
                 var bloom = profile.Add<Bloom>(true);
                 bloom.threshold.overrideState = true;
-                bloom.threshold.value = 1.08f;
+                bloom.threshold.value = 1.18f;
                 bloom.intensity.overrideState = true;
-                bloom.intensity.value = 0.36f;
+                bloom.intensity.value = 0.26f;
                 bloom.scatter.overrideState = true;
-                bloom.scatter.value = 0.65f;
+                bloom.scatter.value = 0.55f;
 
                 var ca = profile.Add<ColorAdjustments>(true);
                 ca.saturation.overrideState = true;
-                ca.saturation.value = 14f;
+                ca.saturation.value = 20f;
                 ca.contrast.overrideState = true;
-                ca.contrast.value = 8f;
+                ca.contrast.value = 12f;
 
                 existingVol.profile = profile;
             }
@@ -195,7 +195,7 @@ namespace BallBlastMania.Visuals
             _railAccentMat = MaterialLibrary.CreateLit(new Color(1.0f, 0.68f, 0.08f), 0.22f, 0.78f, new Color(1.0f, 0.68f, 0.08f), 0.95f);
 
             // 1. Clean Bright Sky Gradient Backdrop (no shadow receiving!)
-            var sky = CreatePart(PrimitiveType.Quad, "BrightSkyBackdrop", new Vector3(0f, 9.0f, 12.2f), Vector3.zero, new Vector3(46f, 36f, 1f), _skyMat, false, false);
+            var sky = CreatePart(PrimitiveType.Quad, "BrightSkyBackdrop", new Vector3(0f, 9.0f, 12.2f), Vector3.zero, new Vector3(46f, 46f, 1f), _skyMat, false, false);
             if (sky != null) sky.layer = 0;
 
             // 2. Soft Low Horizon Sun Glow (positioned low & off to upper-right, well clear of HUD & Boss bar)
@@ -208,12 +208,12 @@ namespace BallBlastMania.Visuals
             // 4. Soft Drifting 3D Puffy Clouds (high & light, subtle motion, zero shadow casting)
             BuildDriftingClouds();
 
-            // 5. Sunlit Arcade Runway Deck (y = 0.00 surface — receives crisp soft ball/cannon shadows)
-            CreatePart(PrimitiveType.Cube, "RunwayDeck", new Vector3(0f, -0.35f, 3.0f), Vector3.zero, new Vector3(ArenaHalfWidth * 2f + 1.6f, 0.7f, 14f), _deckMat, false, true);
+            // 5. Sunlit Arcade Runway Deck (extended to z = -11 so tall 20:9 phones never show sky under the floor)
+            CreatePart(PrimitiveType.Cube, "RunwayDeck", new Vector3(0f, -0.35f, -0.5f), Vector3.zero, new Vector3(ArenaHalfWidth * 2f + 1.8f, 0.7f, 21f), _deckMat, false, true);
 
             // Crisp bright perspective runway strips
-            CreatePart(PrimitiveType.Cube, "RunwayEdgeLeft",   new Vector3(-ArenaHalfWidth - 0.15f, 0.04f, 3.0f), Vector3.zero, new Vector3(0.22f, 0.12f, 14f), _railPrimaryMat, false, true);
-            CreatePart(PrimitiveType.Cube, "RunwayEdgeRight",  new Vector3( ArenaHalfWidth + 0.15f, 0.04f, 3.0f), Vector3.zero, new Vector3(0.22f, 0.12f, 14f), _railPrimaryMat, false, true);
+            CreatePart(PrimitiveType.Cube, "RunwayEdgeLeft",   new Vector3(-ArenaHalfWidth - 0.15f, 0.04f, -0.5f), Vector3.zero, new Vector3(0.22f, 0.12f, 21f), _railPrimaryMat, false, true);
+            CreatePart(PrimitiveType.Cube, "RunwayEdgeRight",  new Vector3( ArenaHalfWidth + 0.15f, 0.04f, -0.5f), Vector3.zero, new Vector3(0.22f, 0.12f, 21f), _railPrimaryMat, false, true);
             CreatePart(PrimitiveType.Cube, "RunwayCenterLine", new Vector3(0f, 0.02f, 0.0f), Vector3.zero, new Vector3(ArenaHalfWidth * 2f, 0.04f, 0.14f), _railAccentMat, false, true);
 
             // Bright stylized low parapet blocks along the runway edges
@@ -393,76 +393,76 @@ namespace BallBlastMania.Visuals
 
             switch (theme)
             {
-                case GameThemeId.SunsetForge: // Golden Canyon (Warm Peach-Gold — maximum Blue/Frost ball contrast!)
-                    top       = CannonDatabase.Hex(0xF09D82);
-                    mid       = CannonDatabase.Hex(0xFBD09C);
-                    horizon   = CannonDatabase.Hex(0xFFF3D4);
-                    sunGlow   = CannonDatabase.Hex(0xFFFBE6);
-                    cloudCol  = CannonDatabase.Hex(0xFFF6EC);
-                    mFar      = CannonDatabase.Hex(0xD98B72);
-                    mNear     = CannonDatabase.Hex(0xC6735B);
-                    deck      = CannonDatabase.Hex(0xF0D8BD);
-                    deckBlock = CannonDatabase.Hex(0xDFC1A0);
-                    railA     = CannonDatabase.Hex(0xF97316);
-                    railB     = CannonDatabase.Hex(0xF59E0B);
-                    ambSky    = CannonDatabase.Hex(0xFAD6B8);
-                    ambEq     = CannonDatabase.Hex(0xE8CCB8);
-                    ambGnd    = CannonDatabase.Hex(0xB89882);
-                    keyCol    = CannonDatabase.Hex(0xFFF2DC);
+                case GameThemeId.SunsetForge: // Golden Canyon (Crystal-Clear Vibrant Sunset!)
+                    top       = CannonDatabase.Hex(0xFF7043);
+                    mid       = CannonDatabase.Hex(0xFFB74D);
+                    horizon   = CannonDatabase.Hex(0xFFF3E0);
+                    sunGlow   = CannonDatabase.Hex(0xFFFDE7);
+                    cloudCol  = CannonDatabase.Hex(0xFFFFFF);
+                    mFar      = CannonDatabase.Hex(0xE07A5F);
+                    mNear     = CannonDatabase.Hex(0xC85A42);
+                    deck      = CannonDatabase.Hex(0xFAF0E4);
+                    deckBlock = CannonDatabase.Hex(0xEAD6C0);
+                    railA     = CannonDatabase.Hex(0xFF6D00);
+                    railB     = CannonDatabase.Hex(0xFFD600);
+                    ambSky    = CannonDatabase.Hex(0xFFE0B2);
+                    ambEq     = CannonDatabase.Hex(0xF5DFC8);
+                    ambGnd    = CannonDatabase.Hex(0xC8AA90);
+                    keyCol    = CannonDatabase.Hex(0xFFF8E8);
                     break;
 
-                case GameThemeId.NeonCyber: // Sakura Valley (Crisp Pastel Blossom & Ivory)
-                    top       = CannonDatabase.Hex(0xC4B5F2);
-                    mid       = CannonDatabase.Hex(0xF7CFE0);
-                    horizon   = CannonDatabase.Hex(0xFFF4F2);
+                case GameThemeId.NeonCyber: // Sakura Valley (Crisp Lavender-Rose Sky!)
+                    top       = CannonDatabase.Hex(0x7E57C2);
+                    mid       = CannonDatabase.Hex(0xF48FB1);
+                    horizon   = CannonDatabase.Hex(0xFCE4EC);
                     sunGlow   = CannonDatabase.Hex(0xFFFFFF);
-                    cloudCol  = CannonDatabase.Hex(0xFFF8FB);
-                    mFar      = CannonDatabase.Hex(0xB99AD9);
-                    mNear     = CannonDatabase.Hex(0xA683CA);
-                    deck      = CannonDatabase.Hex(0xEFEAF6);
-                    deckBlock = CannonDatabase.Hex(0xDCD3EA);
+                    cloudCol  = CannonDatabase.Hex(0xFFFFFF);
+                    mFar      = CannonDatabase.Hex(0x9575CD);
+                    mNear     = CannonDatabase.Hex(0x7E57C2);
+                    deck      = CannonDatabase.Hex(0xF5F0FA);
+                    deckBlock = CannonDatabase.Hex(0xE4D8F0);
                     railA     = CannonDatabase.Hex(0xEC4899);
-                    railB     = CannonDatabase.Hex(0xF59E0B);
-                    ambSky    = CannonDatabase.Hex(0xE6D8F8);
-                    ambEq     = CannonDatabase.Hex(0xEAD8E4);
-                    ambGnd    = CannonDatabase.Hex(0xB8A6BE);
-                    keyCol    = CannonDatabase.Hex(0xFFF7FA);
+                    railB     = CannonDatabase.Hex(0xFACC15);
+                    ambSky    = CannonDatabase.Hex(0xEDE7F6);
+                    ambEq     = CannonDatabase.Hex(0xF3E5F5);
+                    ambGnd    = CannonDatabase.Hex(0xC5B3D6);
+                    keyCol    = CannonDatabase.Hex(0xFFF9FC);
                     break;
 
-                case GameThemeId.RoyalGold: // Sky Temple (Airy Mint-Aqua & Ivory Marble)
-                    top       = CannonDatabase.Hex(0x88D8D4);
-                    mid       = CannonDatabase.Hex(0xD2F3EC);
-                    horizon   = CannonDatabase.Hex(0xFFFBF0);
+                case GameThemeId.RoyalGold: // Sky Temple (Vibrant Cerulean-Aqua Clarity!)
+                    top       = CannonDatabase.Hex(0x0288D1);
+                    mid       = CannonDatabase.Hex(0x4DD0E1);
+                    horizon   = CannonDatabase.Hex(0xE0F7FA);
                     sunGlow   = CannonDatabase.Hex(0xFFFFFF);
                     cloudCol  = CannonDatabase.Hex(0xFFFFFF);
-                    mFar      = CannonDatabase.Hex(0x74C4B6);
-                    mNear     = CannonDatabase.Hex(0x5DB2A4);
-                    deck      = CannonDatabase.Hex(0xF3F0E6);
-                    deckBlock = CannonDatabase.Hex(0xE1DDD0);
-                    railA     = CannonDatabase.Hex(0x0EA5E9);
-                    railB     = CannonDatabase.Hex(0xF59E0B);
-                    ambSky    = CannonDatabase.Hex(0xCBEFE8);
-                    ambEq     = CannonDatabase.Hex(0xE4E8E0);
-                    ambGnd    = CannonDatabase.Hex(0xB2B8AE);
-                    keyCol    = CannonDatabase.Hex(0xFFFDF5);
+                    mFar      = CannonDatabase.Hex(0x26A69A);
+                    mNear     = CannonDatabase.Hex(0x00897B);
+                    deck      = CannonDatabase.Hex(0xF7F9FA);
+                    deckBlock = CannonDatabase.Hex(0xE2ECEF);
+                    railA     = CannonDatabase.Hex(0x00B0FF);
+                    railB     = CannonDatabase.Hex(0xFFC400);
+                    ambSky    = CannonDatabase.Hex(0xB2EBF2);
+                    ambEq     = CannonDatabase.Hex(0xE0F2F1);
+                    ambGnd    = CannonDatabase.Hex(0xA7C7C5);
+                    keyCol    = CannonDatabase.Hex(0xFFFFFF);
                     break;
 
-                default: // SpaceDark -> Sunny Meadow (Default Bright Daylight Arcade!)
-                    top       = CannonDatabase.Hex(0x88CCF8);
-                    mid       = CannonDatabase.Hex(0xCBEBFA);
-                    horizon   = CannonDatabase.Hex(0xFFF5D6);
-                    sunGlow   = CannonDatabase.Hex(0xFFFCEB);
+                default: // SpaceDark -> Sunny Meadow (Crystal-Clear Azure Daylight Arcade!)
+                    top       = CannonDatabase.Hex(0x29B6F6);
+                    mid       = CannonDatabase.Hex(0x81D4FA);
+                    horizon   = CannonDatabase.Hex(0xE1F5FE);
+                    sunGlow   = CannonDatabase.Hex(0xFFFFFF);
                     cloudCol  = CannonDatabase.Hex(0xFFFFFF);
-                    mFar      = CannonDatabase.Hex(0x7CC3A8);
-                    mNear     = CannonDatabase.Hex(0x5FAF8E);
-                    deck      = CannonDatabase.Hex(0xECE4D2);
-                    deckBlock = CannonDatabase.Hex(0xDAD0BA);
-                    railA     = CannonDatabase.Hex(0x14B8A6);
-                    railB     = CannonDatabase.Hex(0xF59E0B);
-                    ambSky    = CannonDatabase.Hex(0xC6E2F6);
-                    ambEq     = CannonDatabase.Hex(0xE2DFD4);
-                    ambGnd    = CannonDatabase.Hex(0xB4AE9E);
-                    keyCol    = CannonDatabase.Hex(0xFFF9EE);
+                    mFar      = CannonDatabase.Hex(0x4DB6AC);
+                    mNear     = CannonDatabase.Hex(0x26A69A);
+                    deck      = CannonDatabase.Hex(0xF8F4EC);
+                    deckBlock = CannonDatabase.Hex(0xE6DEC8);
+                    railA     = CannonDatabase.Hex(0x00BFA5);
+                    railB     = CannonDatabase.Hex(0xFFB300);
+                    ambSky    = CannonDatabase.Hex(0xB3E5FC);
+                    ambEq     = CannonDatabase.Hex(0xE8F5E9);
+                    ambGnd    = CannonDatabase.Hex(0xB0BEC5);
+                    keyCol    = CannonDatabase.Hex(0xFFFFFF);
                     break;
             }
 
@@ -533,6 +533,10 @@ namespace BallBlastMania.Visuals
             float udt = Time.unscaledDeltaTime;
             Vector3 targetPos = _showcaseCamera ? _showcaseCamPos : _playCamPos;
             Quaternion targetRot = _showcaseCamera ? _showcaseCamRot : _playCamRot;
+            float targetFov = _showcaseCamera
+                ? 52f
+                : Mathf.Clamp(2f * Mathf.Atan(0.315f / Mathf.Max(0.35f, _mainCamera.aspect)) * Mathf.Rad2Deg, 52f, 74f);
+            _mainCamera.fieldOfView = Mathf.Lerp(_mainCamera.fieldOfView, targetFov, Mathf.Clamp01(udt * 7.5f));
             _baseCamPos = Vector3.Lerp(_baseCamPos, targetPos, Mathf.Clamp01(udt * 7.5f));
             _baseCamRot = Quaternion.Slerp(_baseCamRot, targetRot, Mathf.Clamp01(udt * 7.5f));
 

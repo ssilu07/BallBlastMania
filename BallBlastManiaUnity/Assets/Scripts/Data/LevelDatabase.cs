@@ -15,6 +15,10 @@ namespace BallBlastMania.Data
         public LevelType LevelType;
         public bool IsBoss;
         public float SpeedMultiplier;
+        public string ChapterName;
+        public bool HasBonusGates;
+        public bool HasBonusBarrels;
+        public bool HasBonusPortals;
     }
 
     public struct FormationSlot
@@ -165,98 +169,194 @@ namespace BallBlastMania.Data
             LevelType.PendulumSwing => "PENDULUM",
             LevelType.ShieldGates => "SHIELD GATES",
             LevelType.PinataBonus => "PIÑATA BONUS",
+            LevelType.MultiplierGates => "x2 / x3 GATES",
+            LevelType.DominoBarrels => "TNT CHAINS",
+            LevelType.PortalRicochet => "PORTAL RICOCHET",
+            LevelType.CrystalPyramid => "CRYSTAL SHATTER",
+            LevelType.PhaseBoss => "3-PHASE BOSS",
             _ => "ARCADE"
         };
 
-        private static LevelType? GetSpecialType(int n)
+        private static readonly string[] ChapterNames =
         {
-            switch (n)
+            "CH 1 • SUNNY CANYON",
+            "CH 2 • NEON CYBER",
+            "CH 3 • VOLCANIC FORGE",
+            "CH 4 • ROYAL CITADEL",
+            "CH 5 • GRAVITY RIFT",
+            "CH 6 • HYPER CIRCUIT",
+            "CH 7 • SHADOW REALM",
+            "CH 8 • PLASMA STORM",
+            "CH 9 • DRAGON CORE",
+            "CH 10 • QUANTUM ENDGAME"
+        };
+
+        public static string GetChapterName(int level)
+        {
+            int chIdx = Mathf.Max(0, (level - 1) / 5);
+            if (chIdx < ChapterNames.Length) return ChapterNames[chIdx];
+            return $"PRESTIGE CH {chIdx + 1}";
+        }
+
+        private static (LevelType type, bool gates, bool barrels, bool portals) GetProductionLevelPlan(int n)
+        {
+            // 50 Hand-Crafted Production Levels (10 Chapters x 5 Levels) + Infinite Prestige (Lv 51 -> Infinity!)
+            if (n <= 50)
             {
-                // Chapter 1 (1–10): Showcase every signature & new pattern early!
-                case 2: return LevelType.FerrisWheel;
-                case 3: return LevelType.PinataBonus;
-                case 4: return LevelType.SnakeChain;
-                case 6: return LevelType.BombChain;
-                case 7: return LevelType.PendulumSwing;
-                case 8: return LevelType.TetrisDrop;
-                case 9: return LevelType.ShieldGates;
-                case 10: return LevelType.MiniBossDuo;
+                return n switch
+                {
+                    // Ch 1 (1-5): Sunny Canyon — All 5 Signature Viral Modes!
+                    1  => (LevelType.MultiplierGates, false, false, false),
+                    2  => (LevelType.DominoBarrels,   false, false, false),
+                    3  => (LevelType.CrystalPyramid,  false, false, false),
+                    4  => (LevelType.PortalRicochet,  false, false, false),
+                    5  => (LevelType.PhaseBoss,       false, false, false),
 
-                // Chapter 2 (11–20)
-                case 11: return LevelType.Rain;
-                case 12: return LevelType.FerrisWheel;
-                case 13: return LevelType.GoldenWave;
-                case 14: return LevelType.SnakeChain;
-                case 15: return LevelType.BossSpawner;
-                case 16: return LevelType.ShieldGates;
-                case 17: return LevelType.BombChain;
-                case 18: return LevelType.Pinball;
-                case 19: return LevelType.GravityPulse;
-                case 20: return LevelType.Titan;
+                    // Ch 2 (6-10): Neon Cyber
+                    6  => (LevelType.FerrisWheel,     false, false, false),
+                    7  => (LevelType.SnakeChain,      false, false, false),
+                    8  => (LevelType.DominoBarrels,   true,  false, false),
+                    9  => (LevelType.Pinball,         false, false, false),
+                    10 => (LevelType.MiniBossDuo,     false, false, false),
 
-                // Chapter 3 (21–30)
-                case 21: return LevelType.Duel;
-                case 22: return LevelType.PendulumSwing;
-                case 23: return LevelType.PinataBonus;
-                case 24: return LevelType.SnakeChain;
-                case 25: return LevelType.Boss;
-                case 26: return LevelType.TetrisDrop;
-                case 27: return LevelType.MeteorShower;
-                case 28: return LevelType.Armored;
-                case 29: return LevelType.SplitFrenzy;
-                case 30: return LevelType.BossSpawner;
+                    // Ch 3 (11-15): Volcanic Forge
+                    11 => (LevelType.PendulumSwing,   false, false, false),
+                    12 => (LevelType.Armored,         true,  false, false),
+                    13 => (LevelType.CrystalPyramid,  false, false, false),
+                    14 => (LevelType.MeteorShower,    false, true,  false),
+                    15 => (LevelType.PhaseBoss,       false, false, false),
 
-                default:
-                    if (n >= 31)
-                    {
-                        // Unlimited 10-Level Chapter Rhythm (Level 31 -> 1000+ -> Endless!)
-                        int chapter = (n - 1) / 10; // 3, 4, 5, ...
-                        int slot = (n - 1) % 10 + 1; // 1..10
-                        return slot switch
-                        {
-                            1 => (chapter % 2 == 0) ? LevelType.MixedWave : LevelType.Normal,
-                            2 => (chapter % 3 == 0) ? LevelType.FerrisWheel : (chapter % 3 == 1 ? LevelType.SplitFrenzy : LevelType.Duel),
-                            3 => (chapter % 2 == 0) ? LevelType.PinataBonus : LevelType.GoldenWave,
-                            4 => (chapter % 2 == 0) ? LevelType.SnakeChain : LevelType.PendulumSwing,
-                            5 => (chapter % 2 == 0) ? LevelType.MiniBossDuo : LevelType.Boss,
-                            6 => (chapter % 2 == 0) ? LevelType.ShieldGates : LevelType.TetrisDrop,
-                            7 => (chapter % 3 == 0) ? LevelType.BombChain : (chapter % 3 == 1 ? LevelType.Rain : LevelType.MeteorShower),
-                            8 => (chapter % 3 == 0) ? LevelType.Pinball : (chapter % 3 == 1 ? LevelType.Armored : LevelType.GravityPulse),
-                            9 => (chapter % 3 == 0) ? LevelType.BouncyChaos : (chapter % 3 == 1 ? LevelType.SpeedRush : LevelType.Zigzag),
-                            _ => (chapter % 3 == 0) ? LevelType.Titan : (chapter % 3 == 1 ? LevelType.BossSpawner : LevelType.MiniBossDuo)
-                        };
-                    }
-                    return null;
+                    // Ch 4 (16-20): Royal Citadel
+                    16 => (LevelType.ShieldGates,     false, false, false),
+                    17 => (LevelType.PortalRicochet,  false, true,  false),
+                    18 => (LevelType.GoldenWave,      true,  false, false),
+                    19 => (LevelType.TetrisDrop,      false, false, false),
+                    20 => (LevelType.BossSpawner,     false, false, false),
+
+                    // Ch 5 (21-25): Gravity Rift
+                    21 => (LevelType.GravityPulse,    false, false, false),
+                    22 => (LevelType.SplitFrenzy,     true,  false, false),
+                    23 => (LevelType.PinataBonus,     false, false, false),
+                    24 => (LevelType.BombChain,       false, false, false),
+                    25 => (LevelType.Titan,           false, false, false),
+
+                    // Ch 6 (26-30): Hyper Circuit
+                    26 => (LevelType.SpeedRush,       true,  false, false),
+                    27 => (LevelType.Zigzag,          false, true,  false),
+                    28 => (LevelType.CrystalPyramid,  false, false, false),
+                    29 => (LevelType.Duel,            true,  false, false),
+                    30 => (LevelType.PhaseBoss,       true,  false, false),
+
+                    // Ch 7 (31-35): Shadow Realm
+                    31 => (LevelType.SnakeChain,      false, false, true),
+                    32 => (LevelType.BouncyChaos,     false, true,  false),
+                    33 => (LevelType.GoldenWave,      false, true,  false),
+                    34 => (LevelType.Growing,         true,  false, false),
+                    35 => (LevelType.MiniBossDuo,     true,  false, false),
+
+                    // Ch 8 (36-40): Plasma Storm
+                    36 => (LevelType.Rain,            true,  false, false),
+                    37 => (LevelType.FerrisWheel,     false, true,  false),
+                    38 => (LevelType.CrystalPyramid,  false, false, false),
+                    39 => (LevelType.ShieldGates,     false, false, true),
+                    40 => (LevelType.BossSpawner,     true,  false, false),
+
+                    // Ch 9 (41-45): Dragon Core
+                    41 => (LevelType.TetrisDrop,      false, true,  false),
+                    42 => (LevelType.PendulumSwing,   true,  false, false),
+                    43 => (LevelType.PinataBonus,     false, false, false),
+                    44 => (LevelType.MixedWave,       false, false, true),
+                    45 => (LevelType.Titan,           false, true,  false),
+
+                    // Ch 10 (46-50): Quantum Endgame
+                    46 => (LevelType.PortalRicochet,  true,  false, false),
+                    47 => (LevelType.DominoBarrels,   true,  false, false),
+                    48 => (LevelType.CrystalPyramid,  false, false, false),
+                    49 => (LevelType.SplitFrenzy,     false, true,  false),
+                    _  => (LevelType.PhaseBoss,       true,  false, false)
+                };
             }
+
+            // Infinite Prestige Mode (Level 51 -> 100 -> 1000+ -> Endless!)
+            int chapter = (n - 1) / 5; // 10, 11, 12...
+            int slot = (n - 1) % 5 + 1; // 1..5
+            bool bonusGates = (chapter % 2 == 0 && slot != 3);
+            bool bonusBarrels = (chapter % 3 == 1 && slot != 3 && slot != 5);
+            bool bonusPortals = (chapter % 3 == 2 && slot == 2);
+
+            LevelType mode = slot switch
+            {
+                1 => (chapter % 4) switch { 0 => LevelType.MultiplierGates, 1 => LevelType.FerrisWheel, 2 => LevelType.Armored, _ => LevelType.SpeedRush },
+                2 => (chapter % 4) switch { 0 => LevelType.DominoBarrels, 1 => LevelType.PortalRicochet, 2 => LevelType.SnakeChain, _ => LevelType.GravityPulse },
+                3 => (chapter % 3 == 0) ? LevelType.CrystalPyramid : (chapter % 3 == 1 ? LevelType.PinataBonus : LevelType.GoldenWave),
+                4 => (chapter % 4) switch { 0 => LevelType.ShieldGates, 1 => LevelType.TetrisDrop, 2 => LevelType.PendulumSwing, _ => LevelType.MeteorShower },
+                _ => (chapter % 4) switch { 0 => LevelType.PhaseBoss, 1 => LevelType.MiniBossDuo, 2 => LevelType.BossSpawner, _ => LevelType.Titan }
+            };
+            return (mode, bonusGates, bonusBarrels, bonusPortals);
         }
 
         public static LevelConfig GetLevel(int number)
         {
             int n = Mathf.Max(1, number);
+            var (mode, gates, barrels, portals) = GetProductionLevelPlan(n);
+            LevelConfig cfg = BuildConfigForMode(n, mode);
+            cfg.ChapterName = GetChapterName(n);
+            cfg.HasBonusGates = gates;
+            cfg.HasBonusBarrels = barrels;
+            cfg.HasBonusPortals = portals;
+            return cfg;
+        }
 
-            // Signature milestone boss encounters before generic 5-stage bosses
-            if (n == 10 || n == 15 || n == 20 || n == 30 || (n >= 31 && (n % 10 == 0 || n % 10 == 5)))
+        private static LevelConfig BuildConfigForMode(int n, LevelType mode)
+        {
+            return mode switch
             {
-                // Handled cleanly by GetSpecialType (10-Level Chapter Rhythm)
-            }
-            else if (n % 5 == 0)
-            {
-                int bossHp = n <= 5 ? 36 : (n <= 15 ? 25 + n * 5 : (n <= 25 ? 30 + n * 6 : 35 + n * 8));
-                float bossRadius = n <= 5 ? 105f : (n <= 15 ? 115f : Mathf.Min(135f, 115f + (n - 15) * 1.2f));
-                float bossSpeed = n <= 5 ? 24f : (n <= 15 ? 34f : (n <= 25 ? 48f : Mathf.Min(90f, 52f + (n - 25) * 1f)));
-                return new LevelConfig
-                {
-                    LevelNumber = n, BallCount = 1, BaseHp = bossHp, BallSpeed = bossSpeed,
-                    BallRadiusMin = bossRadius, BallRadiusMax = bossRadius,
-                    FormationType = FormationType.Random, LevelType = LevelType.Boss, IsBoss = true, SpeedMultiplier = 1f
-                };
-            }
-
-            var special = GetSpecialType(n);
-            if (special.HasValue)
-            {
-                return special.Value switch
-                {
+                    LevelType.MultiplierGates => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 3 ? 5 : Mathf.Min(12, 5 + n / 3),
+                        BaseHp = n <= 3 ? 10 + n * 2 : 12 + n * 3,
+                        BallSpeed = Mathf.Min(75f, 22f + n * 1.1f),
+                        BallRadiusMin = 46f, BallRadiusMax = 72f,
+                        FormationType = FormationType.Wave, LevelType = LevelType.MultiplierGates, SpeedMultiplier = 1f
+                    },
+                    LevelType.DominoBarrels => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 5 ? 6 : Mathf.Min(14, 6 + n / 3),
+                        BaseHp = n <= 5 ? 9 + n * 2 : 11 + n * 3,
+                        BallSpeed = Mathf.Min(78f, 24f + n * 1.0f),
+                        BallRadiusMin = 44f, BallRadiusMax = 68f,
+                        FormationType = FormationType.Cluster, LevelType = LevelType.DominoBarrels, SpeedMultiplier = 1f
+                    },
+                    LevelType.PortalRicochet => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = n <= 6 ? 6 : Mathf.Min(13, 6 + n / 3),
+                        BaseHp = n <= 6 ? 10 + n * 2 : 12 + n * 3,
+                        BallSpeed = Mathf.Min(82f, 26f + n * 1.1f),
+                        BallRadiusMin = 44f, BallRadiusMax = 66f,
+                        FormationType = FormationType.Diamond, LevelType = LevelType.PortalRicochet, SpeedMultiplier = 1f
+                    },
+                    LevelType.CrystalPyramid => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = 28,
+                        BaseHp = Mathf.Max(2, 2 + n / 5),
+                        BallSpeed = 16f,
+                        BallRadiusMin = 28f, BallRadiusMax = 30f,
+                        FormationType = FormationType.Diamond, LevelType = LevelType.CrystalPyramid, IsBoss = false, SpeedMultiplier = 1f
+                    },
+                    LevelType.PhaseBoss => new LevelConfig
+                    {
+                        LevelNumber = n,
+                        BallCount = 1,
+                        BaseHp = n <= 5 ? 55 : (n <= 15 ? 45 + n * 8 : 70 + n * 11),
+                        BallSpeed = Mathf.Min(72f, 22f + n * 0.9f),
+                        BallRadiusMin = n <= 5 ? 108f : Mathf.Min(138f, 110f + n * 0.8f),
+                        BallRadiusMax = n <= 5 ? 108f : Mathf.Min(138f, 110f + n * 0.8f),
+                        FormationType = FormationType.Random, LevelType = LevelType.PhaseBoss, IsBoss = true, SpeedMultiplier = 1f
+                    },
                     LevelType.SnakeChain => new LevelConfig
                     {
                         LevelNumber = n,
@@ -330,9 +430,6 @@ namespace BallBlastMania.Data
                     },
                     _ => CreateNormalConfig(n, LevelType.Normal)
                 };
-            }
-
-            return CreateNormalConfig(n, LevelType.Normal);
         }
 
         private static LevelConfig CreateNormalConfig(int n, LevelType type)

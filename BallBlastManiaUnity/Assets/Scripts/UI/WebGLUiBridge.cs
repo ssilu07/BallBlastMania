@@ -33,8 +33,16 @@ namespace BallBlastMania.UI
             _game.OnCoinCollectedViewport += HandleCoinViewport;
             _game.OnRunEnded += HandleRunEnded;
             _game.OnMetaStateChanged += EmitFullSnapshot;
+            _game.OnMidRunPerkOffer += HandleMidRunPerkOffer;
+            _game.OnMidRunPerkApplied += _ => BallBlast_EmitUiEvent("perkClosed", "{}");
 
             EmitFullSnapshot();
+        }
+
+        private void HandleMidRunPerkOffer(MidRunPerk a, MidRunPerk b)
+        {
+            string json = $"{{\"a\":\"{a}\",\"b\":\"{b}\"}}";
+            BallBlast_EmitUiEvent("perkOffer", json);
         }
 
         public void EmitFullSnapshot()
@@ -186,6 +194,11 @@ namespace BallBlastMania.UI
                     LevelType.PendulumSwing => $"{cfg.BallCount} Swinging Pendulum Balls",
                     LevelType.ShieldGates => $"{cfg.BallCount} Balls + Moving Shield Gates",
                     LevelType.PinataBonus => "Giant Coin Piñata Jackpot!",
+                    LevelType.MultiplierGates => "Shoot x2 / x3 Floating Multiplier Gates!",
+                    LevelType.DominoBarrels => "TNT, Cryo & Tesla Chain Barrels!",
+                    LevelType.PortalRicochet => "Wormhole Portals + Neon Bumpers!",
+                    LevelType.CrystalPyramid => "28-Cube Crystal Shatter Coin Bonus!",
+                    LevelType.PhaseBoss => "3-Phase Shield + Laser Titan Boss!",
                     _ => $"{cfg.BallCount} Balls ({cfg.FormationType})"
                 };
 

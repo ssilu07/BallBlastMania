@@ -67,6 +67,12 @@ namespace BallBlastMania
             var uiGo = new GameObject("GameUIManager");
             var ui = uiGo.AddComponent<GameUIManager>();
             ui.Initialize(_gm, _arena);
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            var debugGo = new GameObject("DebugAutomationStudio");
+            var debugStudio = debugGo.AddComponent<BallBlastMania.DebugTools.DebugAutomationStudio>();
+            debugStudio.Initialize(_gm);
+#endif
         }
 
         // ===== WebGL SendMessage Entry Points =====
@@ -139,9 +145,18 @@ namespace BallBlastMania
 
             if (SaveManager.TryPurchaseUpgrade(SaveManager.SelectedCannon, cat, out _))
             {
+                _gm?.CheckCannonUnlocks();
                 _audio?.PlayUpgrade();
                 _webBridge?.EmitUpgradePop(key);
                 _gm?.NotifyMetaChanged();
+            }
+        }
+
+        public void WebPickMidRunPerk(string perkName)
+        {
+            if (_gm != null && Enum.TryParse(perkName, out MidRunPerk perk))
+            {
+                _gm.ApplyMidRunPerk(perk);
             }
         }
 

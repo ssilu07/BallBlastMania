@@ -100,39 +100,46 @@ namespace BallBlastMania.Visuals
 
         public void SpawnHitSparks(Vector3 pos, Color color, bool isCrit)
         {
-            int count = isCrit ? 6 : 3;
-            while (_shards.Count + count > 160 && _shards.Count > 0)
+            // Every bullet hit chips off crisp colored 3D shell pieces from the ball!
+            int count = isCrit ? 7 : 4;
+            while (_shards.Count + count > 180 && _shards.Count > 0)
             {
                 Destroy(_shards[0].Transform.gameObject);
                 _shards.RemoveAt(0);
             }
 
-            Color col = isCrit ? new Color(1f, 0.28f, 0.22f) : color;
-            string matKey = $"Spark_{ColorUtility.ToHtmlStringRGB(col)}";
-            Material mat = MaterialLibrary.GetCachedLit(matKey, col, 0.2f, 0.9f, col, isCrit ? 3.0f : 1.8f);
+            Color col = isCrit ? Color.Lerp(color, new Color(1f, 0.92f, 0.35f), 0.55f) : color;
+            string matKey = $"HitChip_{ColorUtility.ToHtmlStringRGB(col)}";
+            Material mat = MaterialLibrary.GetCachedLit(matKey, col, 0.18f, 0.85f, col, isCrit ? 2.4f : 1.1f);
 
             for (int i = 0; i < count; i++)
             {
-                var go = new GameObject("Spark");
+                var go = new GameObject("HitChip");
                 go.transform.SetParent(_vfxRoot, false);
-                go.transform.position = pos;
-                float s = isCrit ? Random.Range(0.11f, 0.19f) : Random.Range(0.06f, 0.12f);
-                go.transform.localScale = Vector3.one * s;
+                go.transform.position = pos + new Vector3(Random.Range(-0.14f, 0.14f), Random.Range(-0.10f, 0.10f), -0.15f);
+                float s = isCrit ? Random.Range(0.13f, 0.22f) : Random.Range(0.09f, 0.16f);
+                go.transform.localScale = new Vector3(s, s * 0.72f, s * 0.9f);
+                go.transform.rotation = Random.rotation;
                 var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = ProceduralMeshFactory.OctahedronMesh;
+                mf.sharedMesh = (i % 2 == 0) ? ProceduralMeshFactory.ShardMesh : ProceduralMeshFactory.OctahedronMesh;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = mat;
 
-                float life = isCrit ? 0.42f : 0.26f;
+                float life = isCrit ? 0.48f : 0.34f;
                 _shards.Add(new ShardItem
                 {
                     Transform = go.transform,
-                    Velocity = new Vector3(Random.Range(-4.5f, 4.5f), Random.Range(-1.5f, 5.0f), Random.Range(-2.5f, 2.5f)),
-                    Spin = Random.insideUnitSphere * 500f,
+                    Velocity = new Vector3(Random.Range(-4.8f, 4.8f), Random.Range(1.2f, 5.8f), Random.Range(-1.8f, 1.8f)),
+                    Spin = Random.insideUnitSphere * 620f,
                     Life = life,
                     MaxLife = life,
                     StartScale = s
                 });
+            }
+
+            if (isCrit)
+            {
+                SpawnShockwave(pos, 0.85f, col);
             }
         }
 

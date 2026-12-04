@@ -160,18 +160,21 @@ namespace BallBlastMania.Editor
         }
 
         [MenuItem("BallBlastMania/Build Android Release AAB")]
-        public static void BuildAndroidAAB() => BuildAndroidPlayer(true, "app-release.aab");
+        public static void BuildAndroidAAB() => BuildAndroidPlayer(true, "app-release.aab", false);
 
         [MenuItem("BallBlastMania/Build Android Release APK")]
-        public static void BuildAndroidAPK() => BuildAndroidPlayer(false, "BallBlastMania3D-v2.0.apk");
+        public static void BuildAndroidAPK() => BuildAndroidPlayer(false, "BallBlastMania3D-v2.0.apk", false);
 
-        private static void BuildAndroidPlayer(bool buildAppBundle, string fileName)
+        [MenuItem("BallBlastMania/Build Android Debug AutoStudio APK")]
+        public static void BuildAndroidDebugAutoStudioAPK() => BuildAndroidPlayer(false, "BallBlastMania3D-Debug-AutoStudio.apk", true);
+
+        private static void BuildAndroidPlayer(bool buildAppBundle, string fileName, bool isDebug)
         {
             SetupMainScene();
 
             // Production Play Store Identity & Versioning (com.royals.cannonballcrusher, v2.0.0 / versionCode 10)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.royals.cannonballcrusher");
-            PlayerSettings.productName = "Ball Blast Mania 3D";
+            PlayerSettings.productName = isDebug ? "Ball Blast 3D [AUTO]" : "Ball Blast Mania 3D";
             PlayerSettings.bundleVersion = "2.0.0";
             PlayerSettings.Android.bundleVersionCode = 10;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
@@ -186,14 +189,24 @@ namespace BallBlastMania.Editor
             string keyAlias = System.Environment.GetEnvironmentVariable("KEY_ALIAS") ?? "key0";
             string keyPass = System.Environment.GetEnvironmentVariable("KEY_PASSWORD") ?? "8750257510";
 
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = keystorePath;
-            PlayerSettings.Android.keystorePass = keystorePass;
-            PlayerSettings.Android.keyaliasName = keyAlias;
-            PlayerSettings.Android.keyaliasPass = keyPass;
+            if (System.IO.File.Exists(keystorePath))
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = keystorePath;
+                PlayerSettings.Android.keystorePass = keystorePass;
+                PlayerSettings.Android.keyaliasName = keyAlias;
+                PlayerSettings.Android.keyaliasPass = keyPass;
+            }
+            else
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+            }
 
+            EditorUserBuildSettings.development = isDebug;
+            EditorUserBuildSettings.allowDebugging = false;
             EditorUserBuildSettings.buildAppBundle = buildAppBundle;
             EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
 
             string outDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "..", "releases"));
             if (!System.IO.Directory.Exists(outDir))
@@ -205,10 +218,10 @@ namespace BallBlastMania.Editor
                 scenes = new[] { "Assets/Scenes/MainGame.unity" },
                 locationPathName = outPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.None
+                options = isDebug ? BuildOptions.Development : BuildOptions.None
             };
 
-            string kind = buildAppBundle ? "AAB" : "APK";
+            string kind = isDebug ? "DEBUG APK" : (buildAppBundle ? "AAB" : "APK");
             var report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             {
